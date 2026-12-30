@@ -48,6 +48,7 @@ body {
 
 .content {
   flex: 1;
+  min-width: 0;
   padding: 24px;
 }
 
@@ -93,7 +94,181 @@ button:disabled {
   cursor: default;
 }
 
-/* Small screens: sidebar moves to the top */
+/* Username and Logout button in the sidebar */
+.account {
+  margin: 20px 12px 0;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Login page and full-page messages */
+.center-page {
+  display: flex;
+  justify-content: center;
+  padding: 80px 16px;
+}
+
+.login {
+  width: 100%;
+  max-width: 360px;
+}
+
+.login h1 {
+  margin-top: 0;
+  font-size: 22px;
+}
+
+.login label,
+.form label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.login input,
+.form input,
+.form select {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.form input[readonly] {
+  background: #f3f4f6;
+}
+
+.form .checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.form .checkbox input {
+  width: auto;
+  margin: 0;
+}
+
+/* Pop-up form */
+dialog.card {
+  width: calc(100% - 32px);
+  max-width: 420px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+/* Button colours and groups */
+button.secondary {
+  color: #1f2937;
+  background: #e5e7eb;
+}
+
+button.danger {
+  background: #b91c1c;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* List pages: title row, counts, filters and table */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.count {
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: white;
+}
+
+.count strong {
+  display: block;
+  font-size: 24px;
+}
+
+.filters {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filters input,
+.filters select {
+  padding: 8px 10px;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  font: inherit;
+  background: white;
+}
+
+.filters input {
+  flex: 1;
+  min-width: 0;
+}
+
+.empty {
+  padding: 32px 16px;
+  border: 1px dashed #9ca3af;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.badge.available {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.badge.occupied {
+  color: #1e40af;
+  background: #dbeafe;
+}
+
+.badge.inactive {
+  color: #374151;
+  background: #e5e7eb;
+}
+
+/* Small screens: sidebar moves to the top, table rows become cards */
 @media (max-width: 640px) {
   .layout {
     flex-direction: column;
@@ -101,5 +276,58 @@ button:disabled {
 
   .sidebar {
     width: 100%;
+  }
+
+  .sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .content {
+    width: 100%;
+    padding: 16px;
+  }
+
+  .counts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .filters {
+    flex-direction: column;
+  }
+
+  .table,
+  .table tbody,
+  .table tr {
+    display: block;
+    background: none;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    margin-bottom: 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: white;
+  }
+
+  .table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .table td:last-child {
+    border-bottom: none;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: #4b5563;
+    overflow-wrap: normal;
   }
 }

@@ -1,5 +1,6 @@
 // Asks the server for its status and shows the result.
 import { useEffect, useState } from 'react';
+import { api } from '../api.js';
 
 export default function Dashboard() {
   const [health, setHealth] = useState(null); // the server's answer
@@ -12,11 +13,9 @@ export default function Dashboard() {
     setHealth(null);
 
     try {
-      const response = await fetch('/api/health');
-      if (!response.ok) throw new Error(`Status ${response.status}`);
-      setHealth(await response.json());
-    } catch {
-      setError('Cannot reach the server. Check the terminal where "npm run dev" is running.');
+      setHealth(await api('/health'));
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }

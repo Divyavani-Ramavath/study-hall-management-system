@@ -1,15 +1,30 @@
 // Builds the Express app. The order matters: a request goes from top to bottom.
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import healthRoutes from './routes/healthRoutes.js';
+import authRoutes from './routes/authRoutes.js';
+import cabinRoutes from './routes/cabinRoutes.js';
+import { login } from './controllers/authController.js';
+import loginLimiter from './middleware/loginLimiter.js';
+import requireDatabase from './middleware/requireDatabase.js';
+import requireAdmin from './middleware/requireAdmin.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
-// Lets us read JSON sent in a request body (req.body)
-app.use(express.json());
+app.use(express.json()); // lets us read JSON sent in a request body (req.body)
+app.use(cookieParser()); // lets us read cookies (req.cookies)
 
-// API routes. Later phases add more lines here.
+// PUBLIC routes: no login needed
 app.use('/api/health', healthRoutes);
+app.post('/api/auth/login', requireDatabase, loginLimiter, login);
+
+// Everything under /api below this line needs a logged-in admin
+app.use('/api', requireDatabase, requireAdmin);
+
+// PROTECTED routes. Later phases add more lines here.
+app.use('/api/auth', authRoutes);
+app.use('/api/cabins', cabinRoutes);
 
 // These two must stay last
 app.use(notFound); // no route above matched

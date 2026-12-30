@@ -1,8 +1,13 @@
+// Creates an error with a status code. Example: throw httpError(404, 'Cabin not found');
+export function httpError(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
 // Runs when no route matched the URL: creates a 404 error and passes it on.
 export function notFound(req, res, next) {
-  const error = new Error(`Route not found: ${req.method} ${req.originalUrl}`);
-  error.status = 404;
-  next(error);
+  next(httpError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 }
 
 // Every error in the app ends up here, so all errors look the same to the client.
