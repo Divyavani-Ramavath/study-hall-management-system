@@ -1,0 +1,21 @@
+// Starting point of the server: loads settings, starts Express, connects to MongoDB.
+import dotenv from 'dotenv';
+import app from './app.js';
+import connectDB from './config/db.js';
+
+// Copy the values from server/.env into process.env
+dotenv.config({ quiet: true });
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, (error) => {
+  if (error) {
+    console.error(`Could not start the server on port ${PORT}: ${error.message}`);
+    process.exit(1);
+  }
+  console.log(`Server running at http://localhost:${PORT}`);
+});
+
+// The server keeps running even if this fails,
+// so that /api/health can report the database problem.
+connectDB();

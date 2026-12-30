@@ -1,0 +1,16 @@
+# Installed packages (recreated by "npm install")
+node_modules/
+
+# Secret settings: never commit these
+.env
+.env.*
+!.env.example
+
+# Build output and logs
+dist/
+*.log
+
+# Editor and system files
+.vscode/
+.DS_Store
+Thumbs.db

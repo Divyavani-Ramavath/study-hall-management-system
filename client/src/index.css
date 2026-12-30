@@ -1,0 +1,105 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
+/* Sidebar + page side by side */
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  padding: 20px 12px;
+  color: white;
+  background: #1e293b;
+}
+
+.sidebar h2 {
+  margin: 0 12px 20px;
+  font-size: 18px;
+}
+
+.sidebar a {
+  display: block;
+  margin-bottom: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #cbd5e1;
+  text-decoration: none;
+}
+
+.sidebar a:hover {
+  background: #334155;
+}
+
+.sidebar a.active {
+  color: white;
+  background: #2563eb;
+}
+
+.content {
+  flex: 1;
+  padding: 24px;
+}
+
+.card {
+  max-width: 520px;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: white;
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 18px;
+}
+
+.status {
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.status.ok {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.status.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  background: #2563eb;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Small screens: sidebar moves to the top */
+@media (max-width: 640px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+}
