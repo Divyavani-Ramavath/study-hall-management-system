@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import StudentFees from '../components/StudentFees.jsx';
 import StudentForm from '../components/StudentForm.jsx';
 import { formatDate, formatRupees, TYPE_LABELS } from '../format.js';
 
@@ -74,6 +75,8 @@ export default function StudentDetails() {
               <dd>{student.cabin ? formatRupees(student.monthlyFee) : '-'}</dd>
               <dt>Joining date</dt>
               <dd>{formatDate(student.joiningDate)}</dd>
+              <dt>Track fees from</dt>
+              <dd>{student.feesTrackedFrom ? formatDate(student.feesTrackedFrom) : 'Not chosen'}</dd>
               <dt>Next due date</dt>
               <dd>{student.nextDueDate ? formatDate(student.nextDueDate) : '-'}</dd>
               <dt>WhatsApp reminders</dt>
@@ -81,10 +84,15 @@ export default function StudentDetails() {
             </dl>
           </section>
 
-          <section className="card">
-            <h2>Payments</h2>
-            <p>Fee payments are coming in the next phase.</p>
-          </section>
+          {student.status === 'Active' && !student.feesTrackedFrom && (
+            <p className="status error">
+              No fees are created for this student yet. Click Edit and choose a &quot;Track fees
+              from&quot; date.
+            </p>
+          )}
+
+          {/* A new key makes React load the fees again after the student was edited */}
+          <StudentFees key={student.updatedAt} studentId={student.id} />
         </>
       )}
 

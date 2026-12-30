@@ -4,3 +4,6 @@ export const MONTHLY_FEES = {
   AC: 1500,
   NON_AC: 1000,
 };
+
+// When the first fee is due: 'JOINING_DATE' or 'ONE_MONTH_LATER'.
+export const FIRST_FEE_DUE = 'JOINING_DATE';

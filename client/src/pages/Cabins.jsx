@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import CabinForm from '../components/CabinForm.jsx';
+import Count from '../components/Count.jsx';
 import { formatRupees, TYPE_LABELS } from '../format.js';
 
 export default function Cabins() {
@@ -205,14 +206,5 @@ export default function Cabins() {
         />
       )}
     </>
-  );
-}
-
-function Count({ label, value }) {
-  return (
-    <div className="count">
-      <strong>{value}</strong>
-      <span>{label}</span>
-    </div>
   );
 }

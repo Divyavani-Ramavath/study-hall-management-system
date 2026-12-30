@@ -8,6 +8,7 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "create-admin": "node scripts/createAdmin.js",
+    "set-fee-start": "node scripts/setFeeStart.js",
     "test": "node --test"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.14.1"
+    "mongoose": "^9.14.1",
+    "node-cron": "^4.7.0"
   }
 }
