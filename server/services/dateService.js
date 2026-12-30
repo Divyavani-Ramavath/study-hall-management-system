@@ -1,6 +1,10 @@
 // Calendar date helpers. Dates are plain text such as "2026-01-31" (year-month-day).
 // Text has no time or time zone in it, so a date can never shift by a day.
 // Text dates in this format can also be compared with < and >.
+import { FIRST_FEE_DUE } from '../config/fees.js';
+
+// How many months after joining the first fee is due
+const FIRST_DUE_MONTH = FIRST_FEE_DUE === 'JOINING_DATE' ? 0 : 1;
 
 // Today's date in India, wherever the server is running
 export function getToday() {
@@ -38,15 +42,39 @@ export function getDueDate(joiningDate, monthsAfterJoining) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-// The first due date after the joining date that is today or later
-export function getNextDueDate(joiningDate, today = getToday()) {
-  const [joinYear, joinMonth] = joiningDate.split('-').map(Number);
-  const [year, month] = today.split('-').map(Number);
+// "2026-01-31" and 7 -> "2026-02-07"
+export function addDays(date, days) {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
 
-  // Start with this month's due date, but never earlier than 1 month after joining
-  const months = Math.max(1, (year - joinYear) * 12 + (month - joinMonth));
+// The first due date that is on or after the given date
+export function getNextDueDate(joiningDate, from = getToday(), firstMonth = FIRST_DUE_MONTH) {
+  const [joinYear, joinMonth] = joiningDate.split('-').map(Number);
+  const [year, month] = from.split('-').map(Number);
+
+  // Start with the due date in the same month as "from", but not before the first fee
+  const months = Math.max(firstMonth, (year - joinYear) * 12 + (month - joinMonth));
   const dueDate = getDueDate(joiningDate, months);
 
-  // If this month's due date has passed, take next month's
-  return dueDate >= today ? dueDate : getDueDate(joiningDate, months + 1);
+  // If that due date is before "from", take next month's
+  return dueDate >= from ? dueDate : getDueDate(joiningDate, months + 1);
+}
+
+// Every due date from trackedFrom up to today, plus the next one after today
+export function getDueDatesToCreate(
+  joiningDate,
+  trackedFrom,
+  today = getToday(),
+  firstMonth = FIRST_DUE_MONTH
+) {
+  const dates = [];
+  let dueDate = getNextDueDate(joiningDate, trackedFrom, firstMonth);
+
+  while (dueDate <= today) {
+    dates.push(dueDate);
+    dueDate = getNextDueDate(joiningDate, addDays(dueDate, 1), firstMonth);
+  }
+
+  return [...dates, dueDate];
 }

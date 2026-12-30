@@ -1,7 +1,18 @@
 // Automated tests for the date functions. Run them with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getDueDate, getNextDueDate, getToday, isValidDate } from '../services/dateService.js';
+import {
+  addDays,
+  getDueDate,
+  getDueDatesToCreate,
+  getNextDueDate,
+  getToday,
+  isValidDate,
+} from '../services/dateService.js';
+
+// Which month the first fee is due in: see FIRST_FEE_DUE in config/fees.js
+const ON_JOINING_DATE = 0;
+const ONE_MONTH_LATER = 1;
 
 // Due dates for the first few months after joining
 function dueDates(joiningDate, count) {
@@ -43,8 +54,9 @@ test('joining in December: the next month is January', () => {
   assert.equal(getDueDate('2026-12-31', 12), '2027-12-31');
 });
 
-test('next due date is never the joining date itself', () => {
-  assert.equal(getNextDueDate('2026-01-31', '2026-01-31'), '2026-02-28');
+test('the first fee is due on the joining date, or one month later', () => {
+  assert.equal(getNextDueDate('2026-01-31', '2026-01-31', ON_JOINING_DATE), '2026-01-31');
+  assert.equal(getNextDueDate('2026-01-31', '2026-01-31', ONE_MONTH_LATER), '2026-02-28');
 });
 
 test('next due date can be today', () => {
@@ -58,8 +70,29 @@ test('next due date moves to next month once it has passed', () => {
   assert.equal(getNextDueDate('2026-01-15', '2026-12-16'), '2027-01-15');
 });
 
-test('joining in the future: one month after joining', () => {
-  assert.equal(getNextDueDate('2027-05-31', '2026-12-30'), '2027-06-30');
+test('joining in the future', () => {
+  assert.equal(getNextDueDate('2027-05-31', '2026-12-30', ON_JOINING_DATE), '2027-05-31');
+  assert.equal(getNextDueDate('2027-05-31', '2026-12-30', ONE_MONTH_LATER), '2027-06-30');
+});
+
+test('fees to create: all up to today, plus the next one', () => {
+  assert.deepEqual(getDueDatesToCreate('2026-01-31', '2026-01-31', '2026-03-31', ON_JOINING_DATE), [
+    '2026-01-31',
+    '2026-02-28',
+    '2026-03-31',
+    '2026-04-30',
+  ]);
+  // Joined long ago, but fees are tracked from March only
+  assert.deepEqual(getDueDatesToCreate('2020-01-15', '2026-03-01', '2026-04-20', ON_JOINING_DATE), [
+    '2026-03-15',
+    '2026-04-15',
+    '2026-05-15',
+  ]);
+});
+
+test('adding days goes over the end of a month and a year', () => {
+  assert.equal(addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(addDays('2026-12-30', 7), '2027-01-06');
 });
 
 test('only real dates are valid', () => {

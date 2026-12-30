@@ -1,5 +1,6 @@
 // Describes how a student is stored in MongoDB.
 // The fee and the next due date are not stored: the server works them out.
+// Fee records and payments are in FeeDue.js.
 import mongoose from 'mongoose';
 
 const studentSchema = new mongoose.Schema(
@@ -24,6 +25,9 @@ const studentSchema = new mongoose.Schema(
       },
     },
     joiningDate: { type: String, required: true }, // "2026-01-31", see dateService.js
+    // No fees are created for due dates before this one.
+    // null = not chosen yet, so no fees at all (students from before Phase 5).
+    feesTrackedFrom: { type: String, default: null },
     status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' },
     whatsappConsent: { type: Boolean, default: false },
   },

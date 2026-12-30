@@ -4,13 +4,28 @@ import Cabin from '../models/Cabin.js';
 import Student from '../models/Student.js';
 import { MONTHLY_FEES } from '../config/fees.js';
 import { httpError } from '../middleware/errorMiddleware.js';
-import { getNextDueDate, isValidDate } from '../services/dateService.js';
+import { getNextDueDate, getToday, isValidDate } from '../services/dateService.js';
+import {
+  chooseFeesTrackedFrom,
+  deleteStudentAndFees,
+  hasPayments,
+  syncStudentFees,
+  updateFeesAfterEdit,
+} from '../services/feeService.js';
+import { readPositiveNumber, readSearch, readText } from '../services/inputHelpers.js';
 import { getCabinOccupants } from '../services/occupancyService.js';
 
 const TYPES = Object.keys(MONTHLY_FEES);
 const STATUSES = ['Active', 'Inactive'];
 
 // ---------- Helpers ----------
+
+// Fees are not created before feesTrackedFrom, so the next due date is not before it either
+function findNextDueDate({ status, joiningDate, feesTrackedFrom }) {
+  if (status === 'Inactive') return null;
+  const today = getToday();
+  return getNextDueDate(joiningDate, feesTrackedFrom > today ? feesTrackedFrom : today);
+}
 
 // Turns a database student (with its cabin filled in) into what the browser receives
 function formatStudent(student) {
@@ -29,20 +44,13 @@ function formatStudent(student) {
     },
     monthlyFee: cabin ? MONTHLY_FEES[cabin.type] : null,
     joiningDate: student.joiningDate,
-    nextDueDate: student.status === 'Active' ? getNextDueDate(student.joiningDate) : null,
+    feesTrackedFrom: student.feesTrackedFrom, // null = not chosen yet
+    nextDueDate: findNextDueDate(student),
     status: student.status,
     whatsappConsent: student.whatsappConsent,
     createdAt: student.createdAt,
     updatedAt: student.updatedAt,
   };
-}
-
-function readText(value, label, maxLength) {
-  if (typeof value !== 'string' || !value.trim()) throw httpError(400, `${label} is required`);
-  if (value.trim().length > maxLength) {
-    throw httpError(400, `${label} can have at most ${maxLength} characters`);
-  }
-  return value.trim();
 }
 
 // "98765 43210" or "+91 98765-43210" -> "+919876543210"
@@ -55,7 +63,8 @@ function readMobileNumber(value) {
 }
 
 // Checks the data sent by the browser and returns only the fields we allow.
-// Anything else, such as a monthlyFee, is ignored. The cabin is checked in chooseCabin.
+// Anything else, such as a monthlyFee, is ignored. The cabin is checked in chooseCabin,
+// and feesTrackedFrom in readTrackedFrom.
 function readStudentInput(body) {
   const { name, studentNumber, mobileNumber, joiningDate, status, whatsappConsent } = body ?? {};
 
@@ -87,6 +96,14 @@ function readStudentInput(body) {
   return input;
 }
 
+// Optional: undefined means "not sent"
+function readTrackedFrom(value) {
+  if (value !== undefined && !isValidDate(value)) {
+    throw httpError(400, '"Track fees from" must be a real date from 2000 to 2100 (YYYY-MM-DD)');
+  }
+  return value;
+}
+
 // Sets the student's cabin, following the rules for Active and Inactive students
 async function chooseCabin(student, cabinId) {
   if (student.status === 'Inactive') {
@@ -113,7 +130,7 @@ async function chooseCabin(student, cabinId) {
   student.cabin = cabin.id;
 }
 
-async function findStudent(id) {
+export async function findStudent(id) {
   if (!mongoose.isObjectIdOrHexString(id)) throw httpError(400, 'Invalid student id');
 
   const student = await Student.findById(id);
@@ -136,32 +153,15 @@ async function saveStudent(student) {
   }
 }
 
-// Some characters, such as . and *, have a special meaning in a search pattern.
-// A backslash in front makes them ordinary characters again.
-function escapeRegex(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Reads a whole number of 1 or more from the URL
-function readPositiveNumber(value, label) {
-  if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
-    throw httpError(400, `${label} must be a whole number of 1 or more`);
-  }
-  return Number(value);
-}
-
 // ---------- Routes ----------
 
 // GET /api/students?search=ravi&status=Active&type=AC&page=1&limit=10
 export async function listStudents(req, res) {
-  const { search = '', status = '', type = '' } = req.query;
+  const { status = '', type = '' } = req.query;
   const requestedPage = readPositiveNumber(req.query.page ?? '1', 'Page');
   const limit = Math.min(readPositiveNumber(req.query.limit ?? '10', 'Limit'), 100);
+  const search = readSearch(req.query.search);
 
-  // "\0" is an invisible character that MongoDB does not accept in a search
-  if (typeof search !== 'string' || search.length > 100 || search.includes('\0')) {
-    throw httpError(400, 'Search must be text of at most 100 characters');
-  }
   if (status !== '' && !STATUSES.includes(status)) {
     throw httpError(400, `Status must be one of: ${STATUSES.join(', ')}`);
   }
@@ -173,10 +173,9 @@ export async function listStudents(req, res) {
   const filter = {};
   if (status) filter.status = status;
   if (type) filter.cabin = { $in: await Cabin.find({ type }).distinct('_id') };
-  if (search.trim()) {
-    const pattern = new RegExp(escapeRegex(search.trim()), 'i'); // i = ignore upper/lower case
-    const cabinIds = await Cabin.find({ cabinNumber: pattern }).distinct('_id');
-    filter.$or = [{ name: pattern }, { studentNumber: pattern }, { cabin: { $in: cabinIds } }];
+  if (search) {
+    const cabinIds = await Cabin.find({ cabinNumber: search }).distinct('_id');
+    filter.$or = [{ name: search }, { studentNumber: search }, { cabin: { $in: cabinIds } }];
   }
 
   const total = await Student.countDocuments(filter);
@@ -203,23 +202,43 @@ export async function getStudent(req, res) {
 // POST /api/students
 export async function createStudent(req, res) {
   const student = new Student(readStudentInput(req.body));
+  chooseFeesTrackedFrom(student, readTrackedFrom(req.body.feesTrackedFrom), null);
   await chooseCabin(student, req.body.cabinId);
   await saveStudent(student);
+  await syncStudentFees(student); // create the fee records
   res.status(201).json(formatStudent(await student.populate('cabin')));
 }
 
 // PUT /api/students/:id
 export async function updateStudent(req, res) {
   const student = await findStudent(req.params.id);
-  student.set(readStudentInput(req.body));
+  const input = readStudentInput(req.body);
+  const trackedFrom = readTrackedFrom(req.body.feesTrackedFrom);
+  // The old values, to see later what has changed
+  const before = {
+    status: student.status,
+    joiningDate: student.joiningDate,
+    feesTrackedFrom: student.feesTrackedFrom,
+  };
+
+  if (input.joiningDate !== before.joiningDate && (await hasPayments(student._id))) {
+    throw httpError(
+      409,
+      'The joining date cannot be changed because this student has payments. It decides all due dates.'
+    );
+  }
+
+  student.set(input);
+  chooseFeesTrackedFrom(student, trackedFrom, before);
   await chooseCabin(student, req.body.cabinId);
   await saveStudent(student);
+  await updateFeesAfterEdit(student, before);
   res.json(formatStudent(await student.populate('cabin')));
 }
 
 // DELETE /api/students/:id
 export async function deleteStudent(req, res) {
   const student = await findStudent(req.params.id);
-  await student.deleteOne();
+  await deleteStudentAndFees(student); // refuses if there are payments
   res.json({ message: 'Student deleted' });
 }

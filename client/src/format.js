@@ -21,3 +21,8 @@ export function formatDate(date) {
 export function getToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 }
+
+// "Partially Paid" -> "badge partially-paid", the CSS classes for the coloured label
+export function badgeClass(status) {
+  return `badge ${status.toLowerCase().replace(' ', '-')}`;
+}

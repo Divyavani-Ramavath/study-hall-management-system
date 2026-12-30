@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import app from './app.js';
 import { checkJwtSecret } from './config/auth.js';
 import connectDB from './config/db.js';
+import { startFeeJob } from './services/feeJob.js';
 
 // Copy the values from server/.env into process.env
 dotenv.config({ quiet: true });
@@ -20,4 +21,7 @@ app.listen(PORT, (error) => {
 
 // The server keeps running even if this fails,
 // so that /api/health can report the database problem.
-connectDB();
+await connectDB();
+
+// Create the fee records that are missing, now and every night
+await startFeeJob();

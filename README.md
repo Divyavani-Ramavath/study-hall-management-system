@@ -2,7 +2,7 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 4 of 8 (student management).** An admin must log in to see any page. The Dashboard, Students and Cabins pages work; the others are placeholders.
+**Current state: Phase 5 of 8 (fees and due dates).** An admin must log in to see any page. The Dashboard, Students, Cabins and Fees pages work; the others are placeholders.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
@@ -120,14 +120,22 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/middleware/requireAdmin.js` | Blocks requests from anyone who is not logged in |
 | `server/middleware/loginLimiter.js` | Limits failed login attempts |
 | `server/middleware/requireDatabase.js` | Clear error when the database is down |
-| `server/config/fees.js` | Monthly fee for each cabin type |
+| `server/config/fees.js` | Monthly fee for each cabin type, and when the first fee is due |
 | `server/models/Cabin.js` | How a cabin is stored |
 | `server/controllers/cabinController.js` | Lists, creates, updates and deletes cabins |
 | `server/services/occupancyService.js` | Decides which cabins are occupied, and by whom |
 | `server/models/Student.js` | How a student is stored, and the rule of one Active student per cabin |
 | `server/controllers/studentController.js` | Lists, creates, updates and deletes students |
 | `server/services/dateService.js` | Today's date in India, and the monthly due dates |
-| `server/tests/dateService.test.js` | Automated tests for the dates |
+| `server/models/FeeDue.js` | One fee per student and due date, with its payments |
+| `server/services/feeStatus.js` | Rules for the paid amount and the four statuses |
+| `server/services/feeService.js` | Creates fee records, records and cancels payments |
+| `server/services/feeJob.js` | Creates new fees at startup and every night at 00:05 |
+| `server/controllers/feeController.js` | Lists fees, shows totals, checks payment input |
+| `server/services/inputHelpers.js` | Input checks shared by the controllers |
+| `server/scripts/setFeeStart.js` | The `npm run set-fee-start` command |
+| `server/scripts/terminal.js` | Asks questions in the terminal, for both scripts |
+| `server/tests/` | Automated tests for the dates and the fees |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
 | `client/src/api.js` | Helper for all server calls; notices when the session has ended |
@@ -141,6 +149,11 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `client/src/components/StudentForm.jsx` | Pop-up form for adding and editing a student |
 | `client/src/pages/Students.jsx` | Student list with search, filters and pages |
 | `client/src/pages/StudentDetails.jsx` | Everything about one student |
+| `client/src/pages/Fees.jsx` | Fee totals, search, filters and list |
+| `client/src/components/StudentFees.jsx` | Fees and payment history on the student page |
+| `client/src/components/PaymentForm.jsx` | Pop-up form for recording a payment |
+| `client/src/components/CancelPaymentForm.jsx` | Pop-up form for cancelling a payment |
+| `client/src/components/Count.jsx` | Small box with a number and a label |
 | `client/src/pages/Login.jsx` | The login form |
 | `client/src/pages/` | One file per page |
 
@@ -165,17 +178,38 @@ When hosting the app, set `NODE_ENV=production` so that the cookie is sent only 
 
 Edit the amounts in `server/config/fees.js`. The server always sets the fee from the cabin type, and ignores any fee sent by the browser.
 
+After a change, restart the server. Future fees with no payment get the new amount. Fees that are already due keep the old one.
+
 ## Due dates
 
 A fee is due every month on the same day as the joining date. If a month is too short, the last day of that month is used: joining on 31 January gives 28 (or 29) February, then 31 March. Dates always follow the calendar in India (Asia/Kolkata).
 
-Run the automated tests for this with:
+The first fee is due on the joining date. To make it one month later, change `FIRST_FEE_DUE` in `server/config/fees.js` before you add students.
+
+## Fees
+
+- The server creates the fees by itself: when a student is added, when the server starts, and every night at 00:05 in India. Each active student has all fees up to today, plus the next one.
+- Paying late never moves the next due date.
+- A wrong payment is cancelled with a reason, never deleted.
+- "Track fees from" (on the student form) prevents old fees for students who joined before you used this system.
+
+### Students added before Phase 5
+
+They have no "Track fees from" date, so no fees are created for them until you choose one:
+
+```powershell
+npm run set-fee-start
+```
+
+The command lists these students, asks for the date, and shows what it will create. Nothing is saved until you type `yes`.
+
+## Automated tests
 
 ```powershell
 npm test
 ```
 
-They do not need a database or a `.env` file.
+The fee tests need `MONGODB_URI` in `server/.env`; without it they are skipped. They use a separate database called `study_hall_test`, so your real data is not touched.
 
 ## API
 
@@ -192,9 +226,14 @@ They do not need a database or a `.env` file.
 | `DELETE /api/cabins/:id` | Deletes a cabin |
 | `GET /api/students` | `students`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Active&type=AC&page=1&limit=10` |
 | `GET /api/students/:id` | One student |
-| `POST /api/students` | Creates a student from `name`, `studentNumber`, `mobileNumber`, `joiningDate` (`YYYY-MM-DD`), `cabinId`, and optionally `status` and `whatsappConsent` |
+| `POST /api/students` | Creates a student from `name`, `studentNumber`, `mobileNumber`, `joiningDate` (`YYYY-MM-DD`), `cabinId`, and optionally `status`, `whatsappConsent` and `feesTrackedFrom` |
 | `PUT /api/students/:id` | Updates a student (same fields). `status: "Inactive"` frees the cabin |
-| `DELETE /api/students/:id` | Deletes a student |
+| `DELETE /api/students/:id` | Deletes a student and their fees. Refused if there are payments |
+| `GET /api/students/:id/fees` | `fees`, `totalPending` and `totalOverdue` of one student |
+| `GET /api/fees` | `fees`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Overdue&dueMonth=2026-01&dueSoon=true&page=1&limit=10` |
+| `GET /api/fees/summary` | `totalPending`, `totalOverdue` and `collectedThisMonth` |
+| `POST /api/fees/:id/payments` | Records a payment from `amount`, `date`, `method`, `requestId`, and optionally `note` |
+| `POST /api/fees/:id/payments/:paymentId/cancel` | Cancels a payment, with a `reason` |
 | Unknown route | Status 404 when logged in, 401 when logged out |
 
 Only the health check and login work without logging in.

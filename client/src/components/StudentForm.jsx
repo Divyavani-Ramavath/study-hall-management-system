@@ -12,6 +12,8 @@ export default function StudentForm({ student, onSaved, onClose }) {
     studentNumber: student?.studentNumber ?? '',
     mobileNumber: student?.mobileNumber ?? '',
     joiningDate: student?.joiningDate ?? getToday(),
+    // Empty for students from before fees existed: the admin must choose a date
+    feesTrackedFrom: student ? (student.feesTrackedFrom ?? '') : getToday(),
     status: student?.status ?? 'Active',
     cabinId: student?.cabin?.id ?? '',
     whatsappConsent: student?.whatsappConsent ?? false,
@@ -41,10 +43,18 @@ export default function StudentForm({ student, onSaved, onClose }) {
   if (student?.cabin) options.unshift({ ...student.cabin, monthlyFee: student.monthlyFee });
   const selectedCabin = options.find((cabin) => cabin.id === fields.cabinId);
   const isActive = fields.status === 'Active';
+  const isReactivating = isActive && student?.status === 'Inactive';
 
   function changeField(event) {
     const { name, value, type, checked } = event.target;
-    setFields((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
+    setFields((current) => {
+      const next = { ...current, [name]: type === 'checkbox' ? checked : value };
+      // "Track fees from" follows the joining date until the admin changes it
+      if (name === 'joiningDate' && current.feesTrackedFrom === current.joiningDate) {
+        next.feesTrackedFrom = value;
+      }
+      return next;
+    });
   }
 
   async function handleSubmit(event) {
@@ -54,6 +64,8 @@ export default function StudentForm({ student, onSaved, onClose }) {
     try {
       // The fee is not sent: the server sets it from the cabin type
       const data = { ...fields, cabinId: isActive ? fields.cabinId : null };
+      // Only send this date when its field is on the screen
+      if (!isActive || isReactivating) delete data.feesTrackedFrom;
       if (student) await putJson(`/students/${student.id}`, data);
       else await postJson('/students', data);
       onSaved();
@@ -161,6 +173,29 @@ export default function StudentForm({ student, onSaved, onClose }) {
               }
               readOnly
             />
+
+            {isReactivating ? (
+              <p>Fees will be tracked from today, so the inactive months are not charged.</p>
+            ) : (
+              <>
+                <label htmlFor="feesTrackedFrom">Track fees from</label>
+                <input
+                  id="feesTrackedFrom"
+                  name="feesTrackedFrom"
+                  type="date"
+                  value={fields.feesTrackedFrom}
+                  onChange={changeField}
+                  min={fields.joiningDate}
+                  max="2100-12-31"
+                  aria-describedby="feesTrackedFromHelp"
+                  required
+                />
+                <p id="feesTrackedFromHelp" className="help">
+                  Fees due before this date are not created. If the student joined before you used
+                  this system, choose the date from which you want to record fees here.
+                </p>
+              </>
+            )}
           </>
         ) : (
           <p>An inactive student has no cabin. {student?.cabin && 'Saving will free the cabin.'}</p>

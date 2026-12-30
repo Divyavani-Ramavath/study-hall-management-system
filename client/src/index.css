@@ -207,6 +207,7 @@ button.danger {
 
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -220,9 +221,9 @@ button.danger {
   background: white;
 }
 
-.filters input {
+.filters input[type='search'] {
   flex: 1;
-  min-width: 0;
+  min-width: 240px;
 }
 
 .empty {
@@ -254,12 +255,14 @@ button.danger {
 }
 
 .badge.available,
-.badge.active {
+.badge.active,
+.badge.paid {
   color: #166534;
   background: #dcfce7;
 }
 
-.badge.occupied {
+.badge.occupied,
+.badge.pending {
   color: #1e40af;
   background: #dbeafe;
 }
@@ -269,18 +272,59 @@ button.danger {
   background: #e5e7eb;
 }
 
+.badge.partially-paid {
+  color: #854d0e;
+  background: #fef3c7;
+}
+
+.badge.overdue {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.counts.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.filters .month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* A cancelled payment: grey, with a line through the amount */
+.table .cancelled {
+  color: #6b7280;
+}
+
+.table .cancelled .amount {
+  text-decoration: line-through;
+}
+
+.form .help {
+  margin: -8px 0 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.card.full {
+  max-width: none;
+}
+
 .table-scroll {
   overflow-x: auto;
 }
 
-/* Keep dates and numbers on one line; only names may wrap */
+/* Keep dates and numbers on one line; only names and notes may wrap */
 .table.wide th,
 .table.wide td {
   overflow-wrap: normal;
   white-space: nowrap;
 }
 
-.table.wide .name {
+.table.wide .name,
+.table.wide .long-text {
   min-width: 120px;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -339,8 +383,18 @@ section.card + section.card {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .counts.three {
+    grid-template-columns: 1fr;
+  }
+
   .filters {
     flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .filters .month input {
+    flex: 1;
+    min-width: 0;
   }
 
   .table,
