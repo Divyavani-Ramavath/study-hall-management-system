@@ -12,6 +12,12 @@ export function getToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 }
 
+// The current hour in India, 0 to 23
+export function getCurrentHour() {
+  const options = { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' };
+  return Number(new Intl.DateTimeFormat('en-GB', options).format(new Date()));
+}
+
 // month is 1 to 12. Day 0 of the next month is the last day of this month.
 function getDaysInMonth(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -46,6 +52,11 @@ export function getDueDate(joiningDate, monthsAfterJoining) {
 export function addDays(date, days) {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+// "2026-01-31" to "2026-02-03" is 3 days
+export function getDaysBetween(from, to) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000));
 }
 
 // The first due date that is on or after the given date

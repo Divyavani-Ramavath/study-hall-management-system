@@ -175,6 +175,7 @@ button.danger {
 
 .actions {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -256,37 +257,66 @@ button.danger {
 
 .badge.available,
 .badge.active,
-.badge.paid {
+.badge.paid,
+.badge.sent,
+.badge.delivered,
+.badge.read {
   color: #166534;
   background: #dcfce7;
 }
 
 .badge.occupied,
-.badge.pending {
+.badge.pending,
+.badge.accepted,
+.badge.sending {
   color: #1e40af;
   background: #dbeafe;
 }
 
-.badge.inactive {
+.badge.inactive,
+.badge.simulated {
   color: #374151;
   background: #e5e7eb;
 }
 
-.badge.partially-paid {
+.badge.partially-paid,
+.badge.unknown {
   color: #854d0e;
   background: #fef3c7;
 }
 
-.badge.overdue {
+.badge.overdue,
+.badge.failed {
   color: #991b1b;
   background: #fee2e2;
+}
+
+.status.mode-test {
+  color: #1e40af;
+  background: #dbeafe;
+}
+
+/* "Send reminder" with its reason or result below it */
+.reminder-button small,
+.reason {
+  display: block;
+  max-width: 220px;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.message-text {
+  width: 260px;
+  margin: 8px 0 0;
+  white-space: normal;
 }
 
 .counts.three {
   grid-template-columns: repeat(3, 1fr);
 }
 
-.filters .month {
+.filters .month,
+.filters .date-filter {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -392,7 +422,8 @@ section.card + section.card {
     flex-wrap: nowrap;
   }
 
-  .filters .month input {
+  .filters .month input,
+  .filters .date-filter input {
     flex: 1;
     min-width: 0;
   }

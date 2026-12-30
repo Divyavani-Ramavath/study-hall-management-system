@@ -9,7 +9,7 @@
     "start": "node server.js",
     "create-admin": "node scripts/createAdmin.js",
     "set-fee-start": "node scripts/setFeeStart.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
