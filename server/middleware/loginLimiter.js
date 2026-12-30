@@ -2,7 +2,7 @@
 // The count is kept in memory, so restarting the server resets it.
 // Note for hosting: behind a proxy (Render, Nginx...), set Express "trust proxy",
 // or all visitors will seem to share one IP address.
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 export default rateLimit({
   windowMs: 15 * 60 * 1000,

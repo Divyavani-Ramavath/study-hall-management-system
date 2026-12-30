@@ -2,7 +2,7 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 2 of 8 (admin login).** An admin must log in to see any page. The pages other than the Dashboard are placeholders.
+**Current state: Phase 3 of 8 (cabin management).** An admin must log in to see any page. The Dashboard and Cabins pages work; the others are placeholders.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
@@ -120,7 +120,10 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/middleware/requireAdmin.js` | Blocks requests from anyone who is not logged in |
 | `server/middleware/loginLimiter.js` | Limits failed login attempts |
 | `server/middleware/requireDatabase.js` | Clear error when the database is down |
-| `server/services/` | Empty for now: shared logic, such as sending WhatsApp messages |
+| `server/config/fees.js` | Monthly fee for each cabin type |
+| `server/models/Cabin.js` | How a cabin is stored |
+| `server/controllers/cabinController.js` | Lists, creates, updates and deletes cabins |
+| `server/services/occupancyService.js` | Decides which cabins are occupied (none until Phase 4) |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
 | `client/src/api.js` | Helper for all server calls; notices when the session has ended |
@@ -128,6 +131,9 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `client/src/App.jsx` | Matches a URL to a page |
 | `client/src/components/ProtectedRoute.jsx` | Sends logged-out visitors to the Login page |
 | `client/src/components/Layout.jsx` | Sidebar, admin name, Logout button and page frame |
+| `client/src/format.js` | Turns amounts and cabin types into text for the screen |
+| `client/src/components/CabinForm.jsx` | Pop-up form for adding and editing a cabin |
+| `client/src/pages/Cabins.jsx` | Cabin counts, search, filters and list |
 | `client/src/pages/Login.jsx` | The login form |
 | `client/src/pages/` | One file per page |
 
@@ -148,6 +154,10 @@ In `server/app.js`, every route added below the `requireAdmin` line is protected
 
 When hosting the app, set `NODE_ENV=production` so that the cookie is sent only over HTTPS.
 
+## Changing the monthly fees
+
+Edit the amounts in `server/config/fees.js`. The server always sets the fee from the cabin type, and ignores any fee sent by the browser.
+
 ## API
 
 | Request | Answer |
@@ -156,9 +166,16 @@ When hosting the app, set `NODE_ENV=production` so that the cookie is sent only 
 | `POST /api/auth/login` | `{ "username": "..." }` and the login cookie, or status 401 |
 | `POST /api/auth/logout` | Clears the cookie |
 | `GET /api/auth/me` | `{ "username": "..." }`, or status 401 |
+| `GET /api/cabins` | `cabins`, `counts` and `monthlyFees`. Optional: `?search=a-1&type=AC&status=Available` |
+| `GET /api/cabins/:id` | One cabin |
+| `POST /api/cabins` | Creates a cabin from `cabinNumber`, `type`, and optionally `floor` and `isActive` |
+| `PUT /api/cabins/:id` | Updates a cabin (same fields) |
+| `DELETE /api/cabins/:id` | Deletes a cabin |
 | Unknown route | Status 404 when logged in, 401 when logged out |
 
 Only the health check and login work without logging in.
+
+Errors look like `{ "message": "..." }`, with status 400 (invalid input), 401 (not logged in), 404 (not found) or 409 (duplicate cabin number, or the cabin is occupied).
 
 ## Common problems
 

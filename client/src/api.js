@@ -24,10 +24,19 @@ export async function api(path, options) {
   throw error;
 }
 
-// Sends data as JSON. Example: await postJson('/auth/login', { username, password });
+// These two send data as JSON. POST creates something, PUT updates it.
+// Example: await postJson('/auth/login', { username, password });
 export function postJson(path, body = {}) {
+  return sendJson('POST', path, body);
+}
+
+export function putJson(path, body = {}) {
+  return sendJson('PUT', path, body);
+}
+
+function sendJson(method, path, body) {
   return api(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
