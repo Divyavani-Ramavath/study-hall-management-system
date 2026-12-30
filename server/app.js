@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import cabinRoutes from './routes/cabinRoutes.js';
+import studentRoutes from './routes/studentRoutes.js';
 import { login } from './controllers/authController.js';
 import loginLimiter from './middleware/loginLimiter.js';
 import requireDatabase from './middleware/requireDatabase.js';
@@ -25,6 +26,7 @@ app.use('/api', requireDatabase, requireAdmin);
 // PROTECTED routes. Later phases add more lines here.
 app.use('/api/auth', authRoutes);
 app.use('/api/cabins', cabinRoutes);
+app.use('/api/students', studentRoutes);
 
 // These two must stay last
 app.use(notFound); // no route above matched

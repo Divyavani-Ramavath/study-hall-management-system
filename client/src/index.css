@@ -253,7 +253,8 @@ button.danger {
   white-space: nowrap;
 }
 
-.badge.available {
+.badge.available,
+.badge.active {
   color: #166534;
   background: #dcfce7;
 }
@@ -266,6 +267,52 @@ button.danger {
 .badge.inactive {
   color: #374151;
   background: #e5e7eb;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* Keep dates and numbers on one line; only names may wrap */
+.table.wide th,
+.table.wide td {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.table.wide .name {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* Student details: label on the left, value on the right */
+section.card + section.card {
+  margin-top: 16px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.details dt {
+  color: #4b5563;
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Small screens: sidebar moves to the top, table rows become cards */

@@ -11,3 +11,13 @@ export function formatRupees(amount) {
 }
 
 export const TYPE_LABELS = { AC: 'AC', NON_AC: 'Non-AC' };
+
+// "2026-01-31" -> "31/01/2026". Only the text is rearranged, so the day cannot shift.
+export function formatDate(date) {
+  return date.split('-').reverse().join('/');
+}
+
+// Today's date in India as "2026-01-31", the form that date inputs use
+export function getToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}

@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Students from './pages/Students.jsx';
+import StudentDetails from './pages/StudentDetails.jsx';
 import Cabins from './pages/Cabins.jsx';
 import Fees from './pages/Fees.jsx';
 import Reminders from './pages/Reminders.jsx';
@@ -22,6 +23,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/students" element={<Students />} />
+          <Route path="/students/:id" element={<StudentDetails />} />
           <Route path="/cabins" element={<Cabins />} />
           <Route path="/fees" element={<Fees />} />
           <Route path="/reminders" element={<Reminders />} />

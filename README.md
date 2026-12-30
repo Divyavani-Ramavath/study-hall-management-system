@@ -2,7 +2,7 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 3 of 8 (cabin management).** An admin must log in to see any page. The Dashboard and Cabins pages work; the others are placeholders.
+**Current state: Phase 4 of 8 (student management).** An admin must log in to see any page. The Dashboard, Students and Cabins pages work; the others are placeholders.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
@@ -123,7 +123,11 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/config/fees.js` | Monthly fee for each cabin type |
 | `server/models/Cabin.js` | How a cabin is stored |
 | `server/controllers/cabinController.js` | Lists, creates, updates and deletes cabins |
-| `server/services/occupancyService.js` | Decides which cabins are occupied (none until Phase 4) |
+| `server/services/occupancyService.js` | Decides which cabins are occupied, and by whom |
+| `server/models/Student.js` | How a student is stored, and the rule of one Active student per cabin |
+| `server/controllers/studentController.js` | Lists, creates, updates and deletes students |
+| `server/services/dateService.js` | Today's date in India, and the monthly due dates |
+| `server/tests/dateService.test.js` | Automated tests for the dates |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
 | `client/src/api.js` | Helper for all server calls; notices when the session has ended |
@@ -131,9 +135,12 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `client/src/App.jsx` | Matches a URL to a page |
 | `client/src/components/ProtectedRoute.jsx` | Sends logged-out visitors to the Login page |
 | `client/src/components/Layout.jsx` | Sidebar, admin name, Logout button and page frame |
-| `client/src/format.js` | Turns amounts and cabin types into text for the screen |
+| `client/src/format.js` | Turns amounts, dates and cabin types into text for the screen |
 | `client/src/components/CabinForm.jsx` | Pop-up form for adding and editing a cabin |
 | `client/src/pages/Cabins.jsx` | Cabin counts, search, filters and list |
+| `client/src/components/StudentForm.jsx` | Pop-up form for adding and editing a student |
+| `client/src/pages/Students.jsx` | Student list with search, filters and pages |
+| `client/src/pages/StudentDetails.jsx` | Everything about one student |
 | `client/src/pages/Login.jsx` | The login form |
 | `client/src/pages/` | One file per page |
 
@@ -158,6 +165,18 @@ When hosting the app, set `NODE_ENV=production` so that the cookie is sent only 
 
 Edit the amounts in `server/config/fees.js`. The server always sets the fee from the cabin type, and ignores any fee sent by the browser.
 
+## Due dates
+
+A fee is due every month on the same day as the joining date. If a month is too short, the last day of that month is used: joining on 31 January gives 28 (or 29) February, then 31 March. Dates always follow the calendar in India (Asia/Kolkata).
+
+Run the automated tests for this with:
+
+```powershell
+npm test
+```
+
+They do not need a database or a `.env` file.
+
 ## API
 
 | Request | Answer |
@@ -171,11 +190,16 @@ Edit the amounts in `server/config/fees.js`. The server always sets the fee from
 | `POST /api/cabins` | Creates a cabin from `cabinNumber`, `type`, and optionally `floor` and `isActive` |
 | `PUT /api/cabins/:id` | Updates a cabin (same fields) |
 | `DELETE /api/cabins/:id` | Deletes a cabin |
+| `GET /api/students` | `students`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Active&type=AC&page=1&limit=10` |
+| `GET /api/students/:id` | One student |
+| `POST /api/students` | Creates a student from `name`, `studentNumber`, `mobileNumber`, `joiningDate` (`YYYY-MM-DD`), `cabinId`, and optionally `status` and `whatsappConsent` |
+| `PUT /api/students/:id` | Updates a student (same fields). `status: "Inactive"` frees the cabin |
+| `DELETE /api/students/:id` | Deletes a student |
 | Unknown route | Status 404 when logged in, 401 when logged out |
 
 Only the health check and login work without logging in.
 
-Errors look like `{ "message": "..." }`, with status 400 (invalid input), 401 (not logged in), 404 (not found) or 409 (duplicate cabin number, or the cabin is occupied).
+Errors look like `{ "message": "..." }`, with status 400 (invalid input), 401 (not logged in), 404 (not found) or 409 (duplicate cabin or student number, or the cabin is occupied or inactive).
 
 ## Common problems
 

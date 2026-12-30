@@ -3,20 +3,20 @@ import mongoose from 'mongoose';
 import Cabin from '../models/Cabin.js';
 import { MONTHLY_FEES } from '../config/fees.js';
 import { httpError } from '../middleware/errorMiddleware.js';
-import { getOccupiedCabinIds } from '../services/occupancyService.js';
+import { getCabinOccupants } from '../services/occupancyService.js';
 
 const TYPES = Object.keys(MONTHLY_FEES);
 const STATUSES = ['Available', 'Occupied', 'Inactive'];
 
 // ---------- Helpers ----------
 
-function getStatus(cabin, occupiedIds) {
-  if (occupiedIds.has(cabin.id)) return 'Occupied';
+function getStatus(cabin, occupants) {
+  if (occupants.has(cabin.id)) return 'Occupied';
   return cabin.isActive ? 'Available' : 'Inactive';
 }
 
 // Turns a database cabin into what the browser receives
-function formatCabin(cabin, occupiedIds) {
+function formatCabin(cabin, occupants) {
   return {
     id: cabin.id,
     cabinNumber: cabin.cabinNumber,
@@ -24,7 +24,8 @@ function formatCabin(cabin, occupiedIds) {
     floor: cabin.floor,
     isActive: cabin.isActive,
     monthlyFee: MONTHLY_FEES[cabin.type],
-    status: getStatus(cabin, occupiedIds),
+    status: getStatus(cabin, occupants),
+    student: occupants.get(cabin.id) ?? null, // who is in it: { id, name } or null
     createdAt: cabin.createdAt,
     updatedAt: cabin.updatedAt,
   };
@@ -97,8 +98,8 @@ export async function listCabins(req, res) {
 
   // A study hall has few cabins, so we load them all and filter here.
   // The counts need every cabin anyway, and the status is not in the database.
-  const [cabins, occupiedIds] = await Promise.all([Cabin.find(), getOccupiedCabinIds()]);
-  const all = cabins.map((cabin) => formatCabin(cabin, occupiedIds));
+  const [cabins, occupants] = await Promise.all([Cabin.find(), getCabinOccupants()]);
+  const all = cabins.map((cabin) => formatCabin(cabin, occupants));
   const countStatus = (name) => all.filter((cabin) => cabin.status === name).length;
 
   const searchText = search.trim().toUpperCase();
@@ -125,23 +126,23 @@ export async function listCabins(req, res) {
 // GET /api/cabins/:id
 export async function getCabin(req, res) {
   const cabin = await findCabin(req.params.id);
-  res.json(formatCabin(cabin, await getOccupiedCabinIds()));
+  res.json(formatCabin(cabin, await getCabinOccupants()));
 }
 
 // POST /api/cabins
 export async function createCabin(req, res) {
   const cabin = new Cabin(readCabinInput(req.body));
   await saveCabin(cabin);
-  res.status(201).json(formatCabin(cabin, await getOccupiedCabinIds()));
+  res.status(201).json(formatCabin(cabin, await getCabinOccupants()));
 }
 
 // PUT /api/cabins/:id
 export async function updateCabin(req, res) {
   const cabin = await findCabin(req.params.id);
   const input = readCabinInput(req.body);
-  const occupiedIds = await getOccupiedCabinIds();
+  const occupants = await getCabinOccupants();
 
-  if (occupiedIds.has(cabin.id)) {
+  if (occupants.has(cabin.id)) {
     if (input.type !== cabin.type) {
       throw httpError(409, 'This cabin is occupied, so its type cannot be changed');
     }
@@ -152,15 +153,15 @@ export async function updateCabin(req, res) {
 
   cabin.set(input);
   await saveCabin(cabin);
-  res.json(formatCabin(cabin, occupiedIds));
+  res.json(formatCabin(cabin, occupants));
 }
 
 // DELETE /api/cabins/:id
 export async function deleteCabin(req, res) {
   const cabin = await findCabin(req.params.id);
-  const occupiedIds = await getOccupiedCabinIds();
+  const occupants = await getCabinOccupants();
 
-  if (occupiedIds.has(cabin.id)) {
+  if (occupants.has(cabin.id)) {
     throw httpError(409, 'This cabin is occupied, so it cannot be deleted');
   }
 
