@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Count from '../components/Count.jsx';
 import PaymentForm from '../components/PaymentForm.jsx';
+import SendReminderButton from '../components/SendReminderButton.jsx';
 import { badgeClass, formatDate, formatRupees } from '../format.js';
 
 const NO_FILTERS = { search: '', status: '', dueMonth: '', dueSoon: '', page: 1 };
@@ -172,12 +173,15 @@ export default function Fees() {
                     </td>
                     <td data-label="Actions">
                       {fee.remaining > 0 ? (
-                        <button
-                          onClick={() => setPayingFee(fee)}
-                          aria-label={`Record payment for ${fee.student.name}, due ${formatDate(fee.dueDate)}`}
-                        >
-                          Record payment
-                        </button>
+                        <div className="actions">
+                          <button
+                            onClick={() => setPayingFee(fee)}
+                            aria-label={`Record payment for ${fee.student.name}, due ${formatDate(fee.dueDate)}`}
+                          >
+                            Record payment
+                          </button>
+                          <SendReminderButton fee={fee} />
+                        </div>
                       ) : (
                         '-'
                       )}

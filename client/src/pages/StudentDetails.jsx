@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import ReminderHistory from '../components/ReminderHistory.jsx';
 import StudentFees from '../components/StudentFees.jsx';
 import StudentForm from '../components/StudentForm.jsx';
 import { formatDate, formatRupees, TYPE_LABELS } from '../format.js';
@@ -11,6 +12,7 @@ export default function StudentDetails() {
   const [student, setStudent] = useState(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [reminderCount, setReminderCount] = useState(0); // +1 reloads the reminder history
 
   async function loadStudent() {
     setError('');
@@ -92,7 +94,16 @@ export default function StudentDetails() {
           )}
 
           {/* A new key makes React load the fees again after the student was edited */}
-          <StudentFees key={student.updatedAt} studentId={student.id} />
+          <StudentFees
+            key={student.updatedAt}
+            studentId={student.id}
+            onReminderSent={() => setReminderCount((count) => count + 1)}
+          />
+
+          <section className="card full">
+            <h2>WhatsApp reminders</h2>
+            <ReminderHistory key={reminderCount} studentId={student.id} />
+          </section>
         </>
       )}
 

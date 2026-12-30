@@ -12,6 +12,7 @@ import {
   IS_UNPAID,
   PAID_AMOUNT,
 } from '../services/feeStatus.js';
+import { getBlockedReason } from '../services/reminderService.js';
 import { cancelPayment, recordPayment } from '../services/feeService.js';
 import { readPositiveNumber, readSearch, readText } from '../services/inputHelpers.js';
 import { findStudent } from './studentController.js';
@@ -29,6 +30,8 @@ function formatFee(fee, today) {
       name: fee.student.name,
       studentNumber: fee.student.studentNumber,
     },
+    // Why no reminder can be sent to this student, or null
+    reminderBlockedReason: getBlockedReason(fee.student),
     dueDate: fee.dueDate,
     cabinNumber: fee.cabinNumber,
     cabinType: fee.cabinType,

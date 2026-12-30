@@ -2,7 +2,7 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 5 of 8 (fees and due dates).** An admin must log in to see any page. The Dashboard, Students, Cabins and Fees pages work; the others are placeholders.
+**Current state: Phase 6 of 8 (WhatsApp reminders).** An admin must log in to see any page. All pages work except Reports, which is a placeholder.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
@@ -132,10 +132,20 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/services/feeService.js` | Creates fee records, records and cancels payments |
 | `server/services/feeJob.js` | Creates new fees at startup and every night at 00:05 |
 | `server/controllers/feeController.js` | Lists fees, shows totals, checks payment input |
+| `server/config/reminders.js` | Reminder days and hours |
+| `server/config/whatsapp.js` | WhatsApp settings, their check at startup, and the message text |
+| `server/models/Notification.js` | One record per reminder, and the rules against duplicates |
+| `server/services/reminderService.js` | Decides who gets a reminder, and sends it |
+| `server/services/reminderJob.js` | Runs the reminders every day at 10:00 |
+| `server/services/whatsappService.js` | The only file that talks to WhatsApp |
+| `server/services/webhookService.js` | Handles message statuses and STOP replies from WhatsApp |
+| `server/middleware/verifyWebhookSignature.js` | Checks that a webhook really comes from Meta |
+| `server/controllers/reminderController.js` | Preview, run, manual reminder and history |
+| `server/controllers/webhookController.js` | Answers Meta's calls |
 | `server/services/inputHelpers.js` | Input checks shared by the controllers |
 | `server/scripts/setFeeStart.js` | The `npm run set-fee-start` command |
 | `server/scripts/terminal.js` | Asks questions in the terminal, for both scripts |
-| `server/tests/` | Automated tests for the dates and the fees |
+| `server/tests/` | Automated tests for the dates, fees and reminders |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
 | `client/src/api.js` | Helper for all server calls; notices when the session has ended |
@@ -150,6 +160,10 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `client/src/pages/Students.jsx` | Student list with search, filters and pages |
 | `client/src/pages/StudentDetails.jsx` | Everything about one student |
 | `client/src/pages/Fees.jsx` | Fee totals, search, filters and list |
+| `client/src/pages/Reminders.jsx` | Mode, today's preview and the run button |
+| `client/src/components/ReminderHistory.jsx` | Reminder list with search, filters and pages |
+| `client/src/components/NotificationTable.jsx` | The table inside that list |
+| `client/src/components/SendReminderButton.jsx` | Sends one reminder for a fee |
 | `client/src/components/StudentFees.jsx` | Fees and payment history on the student page |
 | `client/src/components/PaymentForm.jsx` | Pop-up form for recording a payment |
 | `client/src/components/CancelPaymentForm.jsx` | Pop-up form for cancelling a payment |
@@ -203,13 +217,55 @@ npm run set-fee-start
 
 The command lists these students, asks for the date, and shows what it will create. Nothing is saved until you type `yes`.
 
+## WhatsApp reminders
+
+Reminders use Meta's official WhatsApp Business Cloud API. They are sent on the due date, and 3 and 7 days after it (`REMINDER_DAYS` in `server/config/reminders.js`), to Active students who agreed to messages and still have money to pay.
+
+- They run every day at 10:00 (India), and when the server starts between 10:00 and 20:00.
+- If the server was off on a reminder day, only the latest missed reminder is sent.
+- Each reminder is created once. A failed one is not sent again automatically; use **Send reminder** on the Fees page.
+- **Unknown** means WhatsApp gave no clear answer. The message may have arrived, so it is not sent again automatically.
+- If a student replies STOP, reminders are turned off for every student with that number.
+
+**Test mode is the default.** Nothing is sent, and reminders are saved as "Simulated". You do not need a Meta account for it.
+
+### Going live safely, with only your own number first
+
+1. In the [Meta App Dashboard](https://developers.facebook.com/apps), create a Business app and add WhatsApp. Meta gives you a free test number. Add your own mobile number as a recipient and confirm the code.
+2. In WhatsApp Manager, create a template in the **Utility** category, for example `fee_reminder`, language English (`en`), with exactly this text. Wait until it is approved.
+
+   ```
+   Hello {{1}}, this is a reminder about your study hall fee for cabin {{2}}. The remaining amount is {{3}} and the due date is {{4}}. Please pay at the office. Reply STOP to stop these reminders.
+   ```
+
+   If Meta asks you to change the text, change `buildMessageText` in `server/config/whatsapp.js` too.
+3. Fill in `server/.env`, but keep `WHATSAPP_MODE=test` for now:
+
+   | Setting | Where to find it |
+   | --- | --- |
+   | `WHATSAPP_API_VERSION` | `v27.0`, the latest version when this was written (December 2026) |
+   | `WHATSAPP_PHONE_NUMBER_ID` | App Dashboard, WhatsApp, API Setup (the ID, not the phone number) |
+   | `WHATSAPP_ACCESS_TOKEN` | A System User token from Meta Business Settings, with the permission `whatsapp_business_messaging`. The token on the API Setup page works only for a short time |
+   | `WHATSAPP_APP_SECRET` | App Dashboard, App settings, Basic |
+   | `WHATSAPP_VERIFY_TOKEN` | Make up a long random text yourself |
+   | `WHATSAPP_TEMPLATE_NAME` | The template name from step 2 |
+   | `WHATSAPP_TEMPLATE_LANGUAGE` | The language code of the template, such as `en` |
+   | `WHATSAPP_ALLOWED_NUMBERS` | **Only your own number**, such as `+919876543210` |
+
+4. Set up the webhook. Meta must reach your server through a public HTTPS address, so this needs hosting or a tunnel such as cloudflared or ngrok to port 5000. In the App Dashboard, under WhatsApp, Configuration, enter `https://YOUR-ADDRESS/api/webhooks/whatsapp` and your verify token, then subscribe to **messages**. Without a webhook, statuses stay at Accepted and **STOP replies are not noticed**.
+5. Set `WHATSAPP_MODE=live` and restart. The terminal and the Reminders page must say that only 1 number is allowed. **If it is between 10:00 and 20:00, due reminders are sent as soon as the server starts.**
+6. Add yourself as a student with your own number, tick the agreement, and press **Send reminder** on your fee. Check that the message arrives and the status changes to Delivered. Then reply STOP and check that the agreement is turned off.
+7. When everything works, look at the preview on the Reminders page, then empty `WHATSAPP_ALLOWED_NUMBERS` and restart. From now on every student who agreed gets reminders.
+
+To stop at any time, set `WHATSAPP_MODE=test` and restart. Meta may charge for template messages; check their current prices first.
+
 ## Automated tests
 
 ```powershell
 npm test
 ```
 
-The fee tests need `MONGODB_URI` in `server/.env`; without it they are skipped. They use a separate database called `study_hall_test`, so your real data is not touched.
+The fee and reminder tests need `MONGODB_URI` in `server/.env`; without it they are skipped. They use a separate database called `study_hall_test`, so your real data is not touched. The reminder tests use a fake WhatsApp, so they never send a message.
 
 ## API
 
@@ -234,9 +290,14 @@ The fee tests need `MONGODB_URI` in `server/.env`; without it they are skipped. 
 | `GET /api/fees/summary` | `totalPending`, `totalOverdue` and `collectedThisMonth` |
 | `POST /api/fees/:id/payments` | Records a payment from `amount`, `date`, `method`, `requestId`, and optionally `note` |
 | `POST /api/fees/:id/payments/:paymentId/cancel` | Cancels a payment, with a `reason` |
+| `GET /api/notifications` | `notifications`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Failed&from=2026-01-01&to=2026-01-31&studentId=...` |
+| `GET /api/reminders/preview` | `mode`, `toSend` and `skipped` for today |
+| `POST /api/reminders/run` | Runs today's reminders, without duplicates |
+| `POST /api/fees/:id/remind` | Sends one reminder, at most one per fee per day |
+| `GET` and `POST /api/webhooks/whatsapp` | For Meta only. Protected by the verify token and the signature |
 | Unknown route | Status 404 when logged in, 401 when logged out |
 
-Only the health check and login work without logging in.
+Only the health check, login and the WhatsApp webhook work without logging in.
 
 Errors look like `{ "message": "..." }`, with status 400 (invalid input), 401 (not logged in), 404 (not found) or 409 (duplicate cabin or student number, or the cabin is occupied or inactive).
 
@@ -246,6 +307,7 @@ Errors look like `{ "message": "..." }`, with status 400 (invalid input), 401 (n
 | --- | --- |
 | `MONGODB_URI is missing` | Create `server/.env` (step 4) |
 | `JWT_SECRET is missing or shorter than 32 characters` | Do step 5, then start the app again |
+| `the WhatsApp settings in server/.env are not complete` | Fill in the listed settings, or set `WHATSAPP_MODE=test` |
 | `Too many failed login attempts` | Wait 15 minutes, or restart the server while developing |
 | `bad auth` or `authentication failed` | Wrong database username or password in `.env` |
 | `Could not connect to any servers` | Add your current IP address under Network Access in Atlas |

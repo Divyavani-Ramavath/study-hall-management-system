@@ -7,6 +7,7 @@ import {
   getFeeSummary,
   listFees,
 } from '../controllers/feeController.js';
+import { remindFee } from '../controllers/reminderController.js';
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.get('/', listFees); // GET /api/fees
 router.get('/summary', getFeeSummary); // GET /api/fees/summary
 router.post('/:id/payments', addPayment); // POST /api/fees/:id/payments
 router.post('/:id/payments/:paymentId/cancel', cancelFeePayment);
+router.post('/:id/remind', remindFee); // POST /api/fees/:id/remind
 
 export default router;

@@ -6,6 +6,8 @@ import authRoutes from './routes/authRoutes.js';
 import cabinRoutes from './routes/cabinRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
 import feeRoutes from './routes/feeRoutes.js';
+import reminderRoutes from './routes/reminderRoutes.js';
+import webhookRoutes from './routes/webhookRoutes.js';
 import { login } from './controllers/authController.js';
 import loginLimiter from './middleware/loginLimiter.js';
 import requireDatabase from './middleware/requireDatabase.js';
@@ -13,6 +15,10 @@ import requireAdmin from './middleware/requireAdmin.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
+
+// Before express.json(), because the signature check needs the unchanged body.
+// PUBLIC: called by Meta, protected by a signature instead of a login.
+app.use('/api/webhooks/whatsapp', webhookRoutes);
 
 app.use(express.json()); // lets us read JSON sent in a request body (req.body)
 app.use(cookieParser()); // lets us read cookies (req.cookies)
@@ -29,6 +35,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/cabins', cabinRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/fees', feeRoutes);
+app.use('/api', reminderRoutes); // /api/notifications and /api/reminders
 
 // These two must stay last
 app.use(notFound); // no route above matched

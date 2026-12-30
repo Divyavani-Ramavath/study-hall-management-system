@@ -26,3 +26,17 @@ export function getToday() {
 export function badgeClass(status) {
   return `badge ${status.toLowerCase().replace(' ', '-')}`;
 }
+
+const dateTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+// A moment in time, such as createdAt -> "31/01/2026, 10:00" in India
+export function formatDateTime(moment) {
+  return dateTime.format(new Date(moment));
+}

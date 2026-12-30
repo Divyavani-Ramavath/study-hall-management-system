@@ -5,8 +5,10 @@ import { api } from '../api.js';
 import { badgeClass, formatDate, formatRupees } from '../format.js';
 import CancelPaymentForm from './CancelPaymentForm.jsx';
 import PaymentForm from './PaymentForm.jsx';
+import SendReminderButton from './SendReminderButton.jsx';
 
-export default function StudentFees({ studentId }) {
+// onReminderSent lets the details page load the reminder history again
+export default function StudentFees({ studentId, onReminderSent }) {
   const [data, setData] = useState(null); // { fees, totalPending, totalOverdue } from the server
   const [error, setError] = useState('');
   const [payingFee, setPayingFee] = useState(null); // the fee in the payment form
@@ -87,12 +89,15 @@ export default function StudentFees({ studentId }) {
                       </td>
                       <td data-label="Actions">
                         {fee.remaining > 0 ? (
-                          <button
-                            onClick={() => setPayingFee(fee)}
-                            aria-label={`Record payment for ${formatDate(fee.dueDate)}`}
-                          >
-                            Record payment
-                          </button>
+                          <div className="actions">
+                            <button
+                              onClick={() => setPayingFee(fee)}
+                              aria-label={`Record payment for ${formatDate(fee.dueDate)}`}
+                            >
+                              Record payment
+                            </button>
+                            <SendReminderButton fee={fee} onSent={onReminderSent} />
+                          </div>
                         ) : (
                           '-'
                         )}
