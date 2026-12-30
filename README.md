@@ -2,11 +2,13 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 1 of 8 (project setup).** The pages other than the Dashboard are placeholders.
+**Current state: Phase 2 of 8 (admin login).** An admin must log in to see any page. The pages other than the Dashboard are placeholders.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
 ## Setup on Windows
+
+Already set up Phase 1? Run `npm install` again, then do steps 5 to 7.
 
 ### 1. Install the tools
 
@@ -64,13 +66,39 @@ MONGODB_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/study_hall?retry
 
 Git ignores `.env`, so your password stays on your computer. Never put it in `.env.example`.
 
-### 5. Start the app
+### 5. Add a JWT_SECRET
+
+The server signs login tokens with this secret. Generate a random one:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Copy the output into `server\.env`:
+
+```
+JWT_SECRET=paste-the-long-random-text-here
+```
+
+Keep it private. Anyone who has it could log in as the admin. If you change it, everyone has to log in again.
+
+### 6. Create your admin
+
+```powershell
+npm run create-admin
+```
+
+Type a username, then a password of at least 8 characters, twice. The password stays invisible while you type. There is no sign-up page, so this command is the only way to add an admin.
+
+Forgot the password? In Atlas, open **Browse Collections**, delete your entry in `admins`, and run the command again.
+
+### 7. Start the app
 
 ```powershell
 npm run dev
 ```
 
-Open <http://localhost:5173>. The Dashboard should show **Server connected** and **Database connected**.
+Open <http://localhost:5173> and log in with your admin account. The Dashboard should show **Server connected** and **Database connected**.
 
 Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 
@@ -82,15 +110,25 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/server.js` | Starts the server and connects to the database |
 | `server/app.js` | Sets up Express: routes first, then error handling |
 | `server/config/db.js` | Connects to MongoDB and prints a clear error if it fails |
+| `server/config/auth.js` | Cookie settings, and the check that `JWT_SECRET` is set |
+| `server/models/Admin.js` | How an admin is stored: username, password hash, timestamps |
+| `server/scripts/createAdmin.js` | The `npm run create-admin` command |
 | `server/routes/` | Match a URL to a controller |
 | `server/controllers/` | Do the work and send the answer |
 | `server/middleware/errorMiddleware.js` | 404 response and central error handling |
-| `server/models/` | Empty for now: Mongoose data models |
+| `server/controllers/authController.js` | Login, logout and "who am I?" |
+| `server/middleware/requireAdmin.js` | Blocks requests from anyone who is not logged in |
+| `server/middleware/loginLimiter.js` | Limits failed login attempts |
+| `server/middleware/requireDatabase.js` | Clear error when the database is down |
 | `server/services/` | Empty for now: shared logic, such as sending WhatsApp messages |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
+| `client/src/api.js` | Helper for all server calls; notices when the session has ended |
+| `client/src/context/AuthContext.jsx` | Remembers who is logged in |
 | `client/src/App.jsx` | Matches a URL to a page |
-| `client/src/components/Layout.jsx` | Sidebar and page frame |
+| `client/src/components/ProtectedRoute.jsx` | Sends logged-out visitors to the Login page |
+| `client/src/components/Layout.jsx` | Sidebar, admin name, Logout button and page frame |
+| `client/src/pages/Login.jsx` | The login form |
 | `client/src/pages/` | One file per page |
 
 How the health check travels:
@@ -99,18 +137,36 @@ How the health check travels:
 Dashboard.jsx -> /api/health -> Vite proxy -> app.js -> healthRoutes.js -> healthController.js
 ```
 
+## How login works
+
+1. The Login page sends the username and password to the server.
+2. The server compares the password with the stored bcrypt hash.
+3. If they match, it puts a signed token (JWT) in an httpOnly cookie that lasts 1 day. JavaScript in the browser cannot read this cookie.
+4. The browser sends the cookie with every request, and `requireAdmin` checks it.
+
+In `server/app.js`, every route added below the `requireAdmin` line is protected automatically.
+
+When hosting the app, set `NODE_ENV=production` so that the cookie is sent only over HTTPS.
+
 ## API
 
 | Request | Answer |
 | --- | --- |
 | `GET /api/health` | `{ "server": "running", "database": "connected" }` (or `"disconnected"`) |
-| Unknown route | Status 404 and `{ "message": "Route not found: ..." }` |
+| `POST /api/auth/login` | `{ "username": "..." }` and the login cookie, or status 401 |
+| `POST /api/auth/logout` | Clears the cookie |
+| `GET /api/auth/me` | `{ "username": "..." }`, or status 401 |
+| Unknown route | Status 404 when logged in, 401 when logged out |
+
+Only the health check and login work without logging in.
 
 ## Common problems
 
 | Problem | Fix |
 | --- | --- |
 | `MONGODB_URI is missing` | Create `server/.env` (step 4) |
+| `JWT_SECRET is missing or shorter than 32 characters` | Do step 5, then start the app again |
+| `Too many failed login attempts` | Wait 15 minutes, or restart the server while developing |
 | `bad auth` or `authentication failed` | Wrong database username or password in `.env` |
 | `Could not connect to any servers` | Add your current IP address under Network Access in Atlas |
 | `querySrv ECONNREFUSED` or `ENOTFOUND` | Check the cluster address. If it is right, your network's DNS may be blocking it: try another network, or DNS server 8.8.8.8 |

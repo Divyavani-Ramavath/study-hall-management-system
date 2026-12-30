@@ -8,7 +8,8 @@
     "server"
   ],
   "scripts": {
-    "dev": "concurrently --names server,client --prefix-colors blue,green \"npm run dev --workspace server\" \"npm run dev --workspace client\""
+    "dev": "concurrently --names server,client --prefix-colors blue,green \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
+    "create-admin": "npm run create-admin --workspace server"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

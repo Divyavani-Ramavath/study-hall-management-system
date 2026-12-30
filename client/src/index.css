@@ -93,6 +93,46 @@ button:disabled {
   cursor: default;
 }
 
+/* Username and Logout button in the sidebar */
+.account {
+  margin: 20px 12px 0;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Login page and full-page messages */
+.center-page {
+  display: flex;
+  justify-content: center;
+  padding: 80px 16px;
+}
+
+.login {
+  width: 100%;
+  max-width: 360px;
+}
+
+.login h1 {
+  margin-top: 0;
+  font-size: 22px;
+}
+
+.login label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.login input {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  border: 1px solid #9ca3af;
+  border-radius: 6px;
+  font: inherit;
+}
+
 /* Small screens: sidebar moves to the top */
 @media (max-width: 640px) {
   .layout {

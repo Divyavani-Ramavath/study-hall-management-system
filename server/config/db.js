@@ -24,7 +24,7 @@ async function connectDB() {
     console.error('Check: 1) username and password in server/.env');
     console.error('       2) your IP address is allowed in Atlas (Network Access)');
     console.error('       3) your internet connection');
-    console.error('Then stop the app (Ctrl+C) and run "npm run dev" again.\n');
+    console.error('Then try again. If the app is running, stop it (Ctrl+C) and start it again.\n');
   }
 }
 
