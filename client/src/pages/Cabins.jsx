@@ -1,5 +1,6 @@
 // Cabin management: counts, search, filters, list, add, edit and delete.
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import CabinForm from '../components/CabinForm.jsx';
 import { formatRupees, TYPE_LABELS } from '../format.js';
@@ -147,6 +148,7 @@ export default function Cabins() {
               <th>Type</th>
               <th>Monthly fee</th>
               <th>Status</th>
+              <th>Student</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -161,6 +163,13 @@ export default function Cabins() {
                 <td data-label="Monthly fee">{formatRupees(cabin.monthlyFee)}</td>
                 <td data-label="Status">
                   <span className={`badge ${cabin.status.toLowerCase()}`}>{cabin.status}</span>
+                </td>
+                <td data-label="Student">
+                  {cabin.student ? (
+                    <Link to={`/students/${cabin.student.id}`}>{cabin.student.name}</Link>
+                  ) : (
+                    '-'
+                  )}
                 </td>
                 <td data-label="Actions">
                   <div className="actions">
