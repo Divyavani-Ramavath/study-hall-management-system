@@ -40,4 +40,8 @@ const feeDueSchema = new mongoose.Schema(
 // MongoDB refuses a second fee for the same student and due date
 feeDueSchema.index({ student: 1, dueDate: 1 }, { unique: true });
 
+// Make the lists, the dashboard and the reports fast
+feeDueSchema.index({ dueDate: 1 });
+feeDueSchema.index({ 'payments.date': 1 });
+
 export default mongoose.model('FeeDue', feeDueSchema);

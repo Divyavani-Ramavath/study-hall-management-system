@@ -3,7 +3,6 @@
 // database called "study_hall_test". Your real data is never touched.
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import Cabin from '../models/Cabin.js';
 import FeeDue from '../models/FeeDue.js';
@@ -18,12 +17,7 @@ import {
   syncStudentFees,
   updateFeesAfterEdit,
 } from '../services/feeService.js';
-
-const TEST_DATABASE = 'study_hall_test';
-dotenv.config({ quiet: true });
-const uri = process.env.MONGODB_URI;
-// Without a database, these tests are skipped instead of failing
-const options = { skip: uri ? false : 'MONGODB_URI is missing in server/.env' };
+import { options, TEST_DATABASE, uri } from './testDatabase.js';
 
 async function clearTestData() {
   // Extra safety: never delete anything outside the test database

@@ -1,20 +1,26 @@
 // Lists fees, shows totals, and records or cancels payments.
 import mongoose from 'mongoose';
 import FeeDue, { PAYMENT_METHODS } from '../models/FeeDue.js';
-import Student from '../models/Student.js';
 import { httpError } from '../middleware/errorMiddleware.js';
-import { addDays, getToday, isValidDate } from '../services/dateService.js';
+import { getMonthRange, getToday, isValidDate } from '../services/dateService.js';
 import {
   FEE_STATUSES,
   getFeeStatus,
   getPaidAmount,
   getStatusConditions,
-  IS_UNPAID,
-  PAID_AMOUNT,
+  isDueSoon,
 } from '../services/feeStatus.js';
 import { getBlockedReason } from '../services/reminderService.js';
 import { cancelPayment, recordPayment } from '../services/feeService.js';
-import { readPositiveNumber, readSearch, readText } from '../services/inputHelpers.js';
+import { getCollected, getUnpaidTotals } from '../services/figuresService.js';
+import {
+  getPagePosition,
+  readChoice,
+  readMonth,
+  readPage,
+  readText,
+} from '../services/inputHelpers.js';
+import { getFeeSearchConditions, matchAll } from '../services/listFilters.js';
 import { findStudent } from './studentController.js';
 
 // ---------- Helpers ----------
@@ -74,67 +80,33 @@ function readPaymentInput(body) {
   return { amount, date, method, note: note.trim(), requestId: readText(requestId, 'requestId', 100) };
 }
 
-// Adds up the money left to pay: overdue, and pending (not overdue yet)
-async function getUnpaidTotals(filter, today) {
-  const remaining = { $subtract: ['$amount', PAID_AMOUNT] };
-  const isOverdue = { $lt: ['$dueDate', today] };
-
-  const [totals] = await FeeDue.aggregate([
-    { $match: { ...filter, ...IS_UNPAID } },
-    {
-      $group: {
-        _id: null,
-        overdue: { $sum: { $cond: [isOverdue, remaining, 0] } },
-        pending: { $sum: { $cond: [isOverdue, 0, remaining] } },
-      },
-    },
-  ]);
-
-  return { totalPending: totals?.pending ?? 0, totalOverdue: totals?.overdue ?? 0 };
-}
-
 // ---------- Routes ----------
 
 // GET /api/fees?search=ravi&status=Overdue&dueMonth=2026-01&dueSoon=true&page=1&limit=10
 export async function listFees(req, res) {
-  const { status = '', dueMonth = '', dueSoon = '' } = req.query;
-  const requestedPage = readPositiveNumber(req.query.page ?? '1', 'Page');
-  const limit = Math.min(readPositiveNumber(req.query.limit ?? '10', 'Limit'), 100);
-  const search = readSearch(req.query.search);
+  const { dueMonth = '', dueSoon = '' } = req.query;
+  const { page: requestedPage, limit } = readPage(req.query);
+  const status = readChoice(req.query.status, FEE_STATUSES, 'Status');
   const today = getToday();
 
   // All conditions in this list must match
-  const conditions = [];
+  const conditions = await getFeeSearchConditions(req.query.search);
 
-  if (status !== '') {
-    if (!FEE_STATUSES.includes(status)) {
-      throw httpError(400, `Status must be one of: ${FEE_STATUSES.join(', ')}`);
-    }
-    conditions.push(...getStatusConditions(status, today));
-  }
+  if (status) conditions.push(...getStatusConditions(status, today));
   if (dueMonth !== '') {
-    if (!isValidDate(`${dueMonth}-01`)) throw httpError(400, 'Due month must look like 2026-01');
-    conditions.push({ dueDate: { $gte: `${dueMonth}-01`, $lte: `${dueMonth}-31` } });
+    const { from, to } = getMonthRange(readMonth(dueMonth, 'Due month'));
+    conditions.push({ dueDate: { $gte: from, $lte: to } });
   }
   if (!['', 'true', 'false'].includes(dueSoon)) throw httpError(400, 'dueSoon must be true or false');
-  if (dueSoon === 'true') {
-    conditions.push({ dueDate: { $gte: today, $lte: addDays(today, 7) } });
-  }
-  if (search) {
-    const studentIds = await Student.find({
-      $or: [{ name: search }, { studentNumber: search }],
-    }).distinct('_id');
-    conditions.push({ $or: [{ student: { $in: studentIds } }, { cabinNumber: search }] });
-  }
+  if (dueSoon === 'true') conditions.push(isDueSoon(today));
 
-  const filter = conditions.length > 0 ? { $and: conditions } : {};
+  const filter = matchAll(conditions);
   const total = await FeeDue.countDocuments(filter);
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const page = Math.min(requestedPage, totalPages);
+  const { page, totalPages, skip } = getPagePosition(requestedPage, limit, total);
 
   const fees = await FeeDue.find(filter)
     .sort({ dueDate: -1, _id: 1 }) // newest due date first
-    .skip((page - 1) * limit)
+    .skip(skip)
     .limit(limit)
     .populate('student');
 
@@ -144,23 +116,12 @@ export async function listFees(req, res) {
 // GET /api/fees/summary
 export async function getFeeSummary(req, res) {
   const today = getToday();
-  const month = today.slice(0, 7); // "2026-01"
-
-  const [totals, [collected]] = await Promise.all([
+  const [totals, collectedThisMonth] = await Promise.all([
     getUnpaidTotals({}, today),
-    FeeDue.aggregate([
-      { $unwind: '$payments' }, // one row for each payment
-      {
-        $match: {
-          'payments.cancelled': false,
-          'payments.date': { $gte: `${month}-01`, $lte: `${month}-31` },
-        },
-      },
-      { $group: { _id: null, amount: { $sum: '$payments.amount' } } },
-    ]),
+    getCollected(getMonthRange(today.slice(0, 7))),
   ]);
 
-  res.json({ ...totals, collectedThisMonth: collected?.amount ?? 0 });
+  res.json({ ...totals, collectedThisMonth });
 }
 
 // GET /api/students/:id/fees

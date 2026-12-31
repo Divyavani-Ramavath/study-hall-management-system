@@ -4,7 +4,7 @@ import Cabin from '../models/Cabin.js';
 import Student from '../models/Student.js';
 import { MONTHLY_FEES } from '../config/fees.js';
 import { httpError } from '../middleware/errorMiddleware.js';
-import { getNextDueDate, getToday, isValidDate } from '../services/dateService.js';
+import { getStudentNextDueDate, getToday, isValidDate } from '../services/dateService.js';
 import {
   chooseFeesTrackedFrom,
   deleteStudentAndFees,
@@ -12,20 +12,11 @@ import {
   syncStudentFees,
   updateFeesAfterEdit,
 } from '../services/feeService.js';
-import { readPositiveNumber, readSearch, readText } from '../services/inputHelpers.js';
+import { getPagePosition, readPage, readText } from '../services/inputHelpers.js';
+import { findStudents, getStudentFilter, STUDENT_STATUSES } from '../services/listFilters.js';
 import { getCabinOccupants } from '../services/occupancyService.js';
 
-const TYPES = Object.keys(MONTHLY_FEES);
-const STATUSES = ['Active', 'Inactive'];
-
 // ---------- Helpers ----------
-
-// Fees are not created before feesTrackedFrom, so the next due date is not before it either
-function findNextDueDate({ status, joiningDate, feesTrackedFrom }) {
-  if (status === 'Inactive') return null;
-  const today = getToday();
-  return getNextDueDate(joiningDate, feesTrackedFrom > today ? feesTrackedFrom : today);
-}
 
 // Turns a database student (with its cabin filled in) into what the browser receives
 function formatStudent(student) {
@@ -45,7 +36,7 @@ function formatStudent(student) {
     monthlyFee: cabin ? MONTHLY_FEES[cabin.type] : null,
     joiningDate: student.joiningDate,
     feesTrackedFrom: student.feesTrackedFrom, // null = not chosen yet
-    nextDueDate: findNextDueDate(student),
+    nextDueDate: getStudentNextDueDate(student),
     status: student.status,
     whatsappConsent: student.whatsappConsent,
     createdAt: student.createdAt,
@@ -81,8 +72,8 @@ function readStudentInput(body) {
 
   // The next two are optional. When updating, a missing field keeps its old value.
   if (status !== undefined) {
-    if (!STATUSES.includes(status)) {
-      throw httpError(400, `Status must be one of: ${STATUSES.join(', ')}`);
+    if (!STUDENT_STATUSES.includes(status)) {
+      throw httpError(400, `Status must be one of: ${STUDENT_STATUSES.join(', ')}`);
     }
     input.status = status;
   }
@@ -155,40 +146,16 @@ async function saveStudent(student) {
 
 // ---------- Routes ----------
 
-// GET /api/students?search=ravi&status=Active&type=AC&page=1&limit=10
+// GET /api/students?search=ravi&status=Active&type=AC&group=Overdue&page=1&limit=10
 export async function listStudents(req, res) {
-  const { status = '', type = '' } = req.query;
-  const requestedPage = readPositiveNumber(req.query.page ?? '1', 'Page');
-  const limit = Math.min(readPositiveNumber(req.query.limit ?? '10', 'Limit'), 100);
-  const search = readSearch(req.query.search);
-
-  if (status !== '' && !STATUSES.includes(status)) {
-    throw httpError(400, `Status must be one of: ${STATUSES.join(', ')}`);
-  }
-  if (type !== '' && !TYPES.includes(type)) {
-    throw httpError(400, `Type must be one of: ${TYPES.join(', ')}`);
-  }
-
-  // Build the database filter step by step. All parts must match.
-  const filter = {};
-  if (status) filter.status = status;
-  if (type) filter.cabin = { $in: await Cabin.find({ type }).distinct('_id') };
-  if (search) {
-    const cabinIds = await Cabin.find({ cabinNumber: search }).distinct('_id');
-    filter.$or = [{ name: search }, { studentNumber: search }, { cabin: { $in: cabinIds } }];
-  }
+  const { page: requestedPage, limit } = readPage(req.query);
+  const filter = await getStudentFilter(req.query);
 
   const total = await Student.countDocuments(filter);
-  const totalPages = Math.max(1, Math.ceil(total / limit));
   // If the last page has disappeared (its last student was deleted), show the new last page
-  const page = Math.min(requestedPage, totalPages);
+  const { page, totalPages, skip } = getPagePosition(requestedPage, limit, total);
 
-  const students = await Student.find(filter)
-    .collation({ locale: 'en' }) // sort "anil" next to "Anil"
-    .sort({ name: 1, _id: 1 }) // _id keeps the order fixed when names are equal
-    .skip((page - 1) * limit)
-    .limit(limit)
-    .populate('cabin');
+  const students = await findStudents(filter).skip(skip).limit(limit);
 
   res.json({ students: students.map(formatStudent), total, page, totalPages });
 }

@@ -1,4 +1,6 @@
 // Connects to MongoDB using MONGODB_URI from server/.env
+// Optional: DB_NAME chooses another database on the same server. It is used to try the
+// app with made-up data (see the README), so it is normally not set.
 import mongoose from 'mongoose';
 
 async function connectDB() {
@@ -15,8 +17,11 @@ async function connectDB() {
 
   try {
     // Give up after 10 seconds instead of the default 30
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-    console.log('MongoDB connected');
+    await mongoose.connect(uri, {
+      serverSelectionTimeoutMS: 10000,
+      ...(process.env.DB_NAME && { dbName: process.env.DB_NAME }),
+    });
+    console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
   } catch (error) {
     // We never print the URI itself, because it contains the password
     console.error('\nDATABASE ERROR: could not connect to MongoDB.');

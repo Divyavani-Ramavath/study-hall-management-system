@@ -1,6 +1,6 @@
 // All fees: totals, search, filters, list with pages, and recording a payment.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Count from '../components/Count.jsx';
 import PaymentForm from '../components/PaymentForm.jsx';
@@ -17,6 +17,9 @@ export default function Fees() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [payingFee, setPayingFee] = useState(null); // the fee in the payment form
+  // The dashboard opens /fees?pay=1 to record a payment: then the search box is ready to type in
+  const [address] = useSearchParams();
+  const wantsToPay = address.has('pay');
 
   // Loads the list when the page opens, a filter changes, or refresh() is called.
   // It works the same way as in Cabins.jsx.
@@ -84,6 +87,12 @@ export default function Fees() {
         </div>
       )}
 
+      {wantsToPay && (
+        <p className="status info">
+          Search for the student, then press &quot;Record payment&quot; next to the fee.
+        </p>
+      )}
+
       <div className="filters">
         <input
           type="search"
@@ -93,6 +102,7 @@ export default function Fees() {
           placeholder="Search name, student number or cabin"
           aria-label="Search name, student number or cabin"
           maxLength={100}
+          autoFocus={wantsToPay}
         />
         <select name="status" value={filters.status} onChange={changeFilter} aria-label="Status">
           <option value="">All statuses</option>

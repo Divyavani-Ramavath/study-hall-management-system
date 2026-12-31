@@ -42,4 +42,7 @@ studentSchema.index(
   { unique: true, partialFilterExpression: { status: 'Active' } }
 );
 
+// Makes lists of Active or Inactive students fast
+studentSchema.index({ status: 1, name: 1 });
+
 export default mongoose.model('Student', studentSchema);

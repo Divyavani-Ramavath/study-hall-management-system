@@ -49,4 +49,9 @@ notificationSchema.index(
 
 notificationSchema.index({ messageId: 1 }); // makes webhook updates fast
 
+// Make the reminder history and the report fast
+notificationSchema.index({ createdAt: -1 });
+notificationSchema.index({ student: 1, createdAt: -1 });
+notificationSchema.index({ status: 1, createdAt: -1 });
+
 export default mongoose.model('Notification', notificationSchema);

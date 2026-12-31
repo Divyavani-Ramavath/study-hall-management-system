@@ -89,3 +89,27 @@ export function getDueDatesToCreate(
 
   return [...dates, dueDate];
 }
+
+// The next due date of a student, or null if they are Inactive.
+// Fees are not created before feesTrackedFrom, so the next due date is not before it either.
+export function getStudentNextDueDate({ status, joiningDate, feesTrackedFrom }, today = getToday()) {
+  if (status === 'Inactive') return null;
+  return getNextDueDate(joiningDate, feesTrackedFrom > today ? feesTrackedFrom : today);
+}
+
+// ---------- Months, written as "2026-01" ----------
+
+// The first and last date of a month. No month is longer than 31 days, and dates are
+// compared as text, so "2026-02-31" is a safe end for February too.
+export function getMonthRange(month) {
+  return { from: `${month}-01`, to: `${month}-31` };
+}
+
+// "2026-02-10" and 3 -> ["2025-12", "2026-01", "2026-02"]
+export function getLastMonths(today, count) {
+  const [year, month] = today.split('-').map(Number);
+
+  return Array.from({ length: count }, (_, index) =>
+    new Date(Date.UTC(year, month - count + index, 1)).toISOString().slice(0, 7)
+  );
+}

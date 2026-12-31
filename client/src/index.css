@@ -291,7 +291,8 @@ button.danger {
   background: #fee2e2;
 }
 
-.status.mode-test {
+.status.mode-test,
+.status.info {
   color: #1e40af;
   background: #dbeafe;
 }
@@ -389,8 +390,189 @@ section.card + section.card {
   overflow-wrap: anywhere;
 }
 
+/* A count that is a link */
+a.count {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.count:hover,
+a.count:focus-visible {
+  border-color: #2563eb;
+}
+
+a.count span {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+/* Dashboard */
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.button-link {
+  padding: 8px 14px;
+  border-radius: 6px;
+  color: white;
+  background: #2563eb;
+  text-decoration: none;
+}
+
+.dashboard-lists {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* The grid has its own gaps */
+.dashboard-lists section.card + section.card {
+  margin-top: 0;
+}
+
+.system-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.system-status .dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.system-status .dot.ok {
+  background: #16a34a;
+}
+
+.system-status .dot.error {
+  background: #dc2626;
+}
+
+/* Bar chart: month, bar and amount in one row */
+.bar-chart {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-chart li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 12px;
+  padding: 5px 4px;
+  border-radius: 4px;
+}
+
+.bar-chart li:hover {
+  background: #f3f4f6;
+}
+
+.bar-chart .track {
+  height: 18px;
+  border-left: 1px solid #9ca3af; /* the zero line */
+}
+
+.bar-chart .bar {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #2563eb;
+}
+
+.bar-chart .amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reports */
+.report-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.report-links a {
+  display: block;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  color: inherit;
+  background: white;
+  text-decoration: none;
+}
+
+.report-links a:hover,
+.report-links a:focus-visible {
+  border-color: #2563eb;
+}
+
+.report-links strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #1d4ed8;
+}
+
+.report-totals h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.report-totals .counts {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.report-totals .count {
+  padding: 10px 14px;
+}
+
+.report-totals .count strong {
+  font-size: 20px;
+}
+
+.table th.right,
+.table td.right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.received {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.badge.cancelled {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.student-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Shown only on paper */
+.print-only {
+  display: none;
+}
+
 /* Small screens: sidebar moves to the top, table rows become cards */
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .layout {
     flex-direction: column;
   }
@@ -461,5 +643,78 @@ section.card + section.card {
     content: attr(data-label);
     color: #4b5563;
     overflow-wrap: normal;
+  }
+}
+
+/* Paper: only the report itself, without menus and buttons */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: white;
+    font-size: 11px;
+  }
+
+  .sidebar,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .layout,
+  .content {
+    display: block;
+    padding: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .table-scroll {
+    overflow: visible;
+  }
+
+  .table.wide th,
+  .table.wide td {
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  /* Repeat the headings on every sheet, and do not cut a row in two */
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tr,
+  .report-totals .counts {
+    break-inside: avoid;
+  }
+
+  .report-totals .counts {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .report-totals .count {
+    padding: 4px 8px;
+  }
+
+  .report-totals .count strong {
+    font-size: 14px;
+  }
+
+  .badge {
+    padding: 0;
+    font-size: inherit;
+    background: none;
   }
 }
