@@ -10,6 +10,7 @@ import Cabins from './pages/Cabins.jsx';
 import Fees from './pages/Fees.jsx';
 import Reminders from './pages/Reminders.jsx';
 import Reports from './pages/Reports.jsx';
+import Report from './pages/Report.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/fees" element={<Fees />} />
           <Route path="/reminders" element={<Reminders />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/reports/:name" element={<Report />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>

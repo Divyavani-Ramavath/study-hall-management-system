@@ -1,5 +1,6 @@
 // Small checks for data sent by the browser, shared by the controllers.
 import { httpError } from '../middleware/errorMiddleware.js';
+import { isValidDate } from './dateService.js';
 
 export function readText(value, label, maxLength) {
   if (typeof value !== 'string' || !value.trim()) throw httpError(400, `${label} is required`);
@@ -29,4 +30,39 @@ export function readSearch(value = '') {
   // A backslash in front makes them ordinary characters again.
   const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(escaped, 'i'); // i = ignore upper/lower case
+}
+
+// Reads one of the allowed values, or '' if the filter is not used
+export function readChoice(value = '', choices, label) {
+  if (value !== '' && !choices.includes(value)) {
+    throw httpError(400, `${label} must be one of: ${choices.join(', ')}`);
+  }
+  return value;
+}
+
+export function readDate(value, label) {
+  if (!isValidDate(value)) throw httpError(400, `${label} must be a real date (YYYY-MM-DD)`);
+  return value;
+}
+
+export function readMonth(value, label) {
+  if (!isValidDate(`${value}-01`)) throw httpError(400, `${label} must look like 2026-01`);
+  return value;
+}
+
+// ---------- Pages of a list ----------
+
+export function readPage({ page = '1', limit = '10' }) {
+  return {
+    page: readPositiveNumber(page, 'Page'),
+    limit: Math.min(readPositiveNumber(limit, 'Limit'), 100),
+  };
+}
+
+// skip = how many records come before this page.
+// If the asked page is after the last one, the last one is used.
+export function getPagePosition(requestedPage, limit, total) {
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.min(requestedPage, totalPages);
+  return { page, totalPages, skip: (page - 1) * limit };
 }

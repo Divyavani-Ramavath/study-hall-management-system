@@ -11,6 +11,7 @@
     "dev": "concurrently --names server,client --prefix-colors blue,green \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
     "create-admin": "npm run create-admin --workspace server",
     "set-fee-start": "npm run set-fee-start --workspace server",
+    "seed-test-data": "npm run seed-test-data --workspace server",
     "test": "npm test --workspace server"
   },
   "devDependencies": {

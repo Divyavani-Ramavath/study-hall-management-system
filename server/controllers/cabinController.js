@@ -3,17 +3,17 @@ import mongoose from 'mongoose';
 import Cabin from '../models/Cabin.js';
 import { MONTHLY_FEES } from '../config/fees.js';
 import { httpError } from '../middleware/errorMiddleware.js';
-import { getCabinOccupants } from '../services/occupancyService.js';
+import {
+  CABIN_STATUSES,
+  compareCabinNumbers,
+  countCabins,
+  getCabinOccupants,
+  getCabinStatus,
+} from '../services/occupancyService.js';
 
 const TYPES = Object.keys(MONTHLY_FEES);
-const STATUSES = ['Available', 'Occupied', 'Inactive'];
 
 // ---------- Helpers ----------
-
-function getStatus(cabin, occupants) {
-  if (occupants.has(cabin.id)) return 'Occupied';
-  return cabin.isActive ? 'Available' : 'Inactive';
-}
 
 // Turns a database cabin into what the browser receives
 function formatCabin(cabin, occupants) {
@@ -24,7 +24,7 @@ function formatCabin(cabin, occupants) {
     floor: cabin.floor,
     isActive: cabin.isActive,
     monthlyFee: MONTHLY_FEES[cabin.type],
-    status: getStatus(cabin, occupants),
+    status: getCabinStatus(cabin, occupants),
     student: occupants.get(cabin.id) ?? null, // who is in it: { id, name } or null
     createdAt: cabin.createdAt,
     updatedAt: cabin.updatedAt,
@@ -92,33 +92,26 @@ export async function listCabins(req, res) {
   if (type !== '' && !TYPES.includes(type)) {
     throw httpError(400, `Type must be one of: ${TYPES.join(', ')}`);
   }
-  if (status !== '' && !STATUSES.includes(status)) {
-    throw httpError(400, `Status must be one of: ${STATUSES.join(', ')}`);
+  if (status !== '' && !CABIN_STATUSES.includes(status)) {
+    throw httpError(400, `Status must be one of: ${CABIN_STATUSES.join(', ')}`);
   }
 
   // A study hall has few cabins, so we load them all and filter here.
   // The counts need every cabin anyway, and the status is not in the database.
   const [cabins, occupants] = await Promise.all([Cabin.find(), getCabinOccupants()]);
   const all = cabins.map((cabin) => formatCabin(cabin, occupants));
-  const countStatus = (name) => all.filter((cabin) => cabin.status === name).length;
 
   const searchText = search.trim().toUpperCase();
   const matching = all
     .filter((cabin) => cabin.cabinNumber.includes(searchText))
     .filter((cabin) => type === '' || cabin.type === type)
     .filter((cabin) => status === '' || cabin.status === status)
-    // "numeric" puts A-2 before A-10
-    .sort((a, b) => a.cabinNumber.localeCompare(b.cabinNumber, 'en', { numeric: true }));
+    .sort(compareCabinNumbers);
 
   res.json({
     cabins: matching,
     // The counts cover all cabins, not only the matching ones
-    counts: {
-      total: all.length,
-      available: countStatus('Available'),
-      occupied: countStatus('Occupied'),
-      inactive: countStatus('Inactive'),
-    },
+    counts: countCabins(cabins, occupants),
     monthlyFees: MONTHLY_FEES, // lets the form show the fee for each type
   });
 }

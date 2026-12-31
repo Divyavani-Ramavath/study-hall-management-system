@@ -1,7 +1,11 @@
 // The rules for how much is paid and which status a fee has.
 // The status is never stored. It depends on today's date, so a stored one would go out of date.
+import { addDays } from './dateService.js';
 
 export const FEE_STATUSES = ['Paid', 'Overdue', 'Partially Paid', 'Pending'];
+
+// "Due soon" means due today or in the next 7 days
+const DUE_SOON_DAYS = 7;
 
 // Cancelled payments stay in the list but do not count
 export function getPaidAmount(fee) {
@@ -33,6 +37,7 @@ export const PAID_AMOUNT = {
   },
 };
 
+export const REMAINING_AMOUNT = { $subtract: ['$amount', PAID_AMOUNT] };
 export const IS_UNPAID = { $expr: { $lt: [PAID_AMOUNT, '$amount'] } };
 export const NOTHING_PAID = { $expr: { $eq: [PAID_AMOUNT, 0] } };
 
@@ -48,4 +53,13 @@ export function getStatusConditions(status, today) {
     default: // Pending
       return [IS_UNPAID, { dueDate: { $gte: today } }, NOTHING_PAID];
   }
+}
+
+export function isDueSoon(today) {
+  return { dueDate: { $gte: today, $lte: addDays(today, DUE_SOON_DAYS) } };
+}
+
+// Money left to pay, but not overdue: "Pending" and "Partially Paid" together
+export function getNotOverdueConditions(today) {
+  return [IS_UNPAID, { dueDate: { $gte: today } }];
 }

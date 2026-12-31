@@ -2,7 +2,7 @@
 
 A web app for managing a study hall: students, cabins, monthly fees, due dates, reports and WhatsApp fee reminders.
 
-**Current state: Phase 6 of 8 (WhatsApp reminders).** An admin must log in to see any page. All pages work except Reports, which is a placeholder.
+**Current state: Phase 7 of 8 (dashboard and reports).** An admin must log in to see any page.
 
 Built with React (Vite), Node.js, Express and MongoDB (Mongoose).
 
@@ -98,7 +98,7 @@ Forgot the password? In Atlas, open **Browse Collections**, delete your entry in
 npm run dev
 ```
 
-Open <http://localhost:5173> and log in with your admin account. The Dashboard should show **Server connected** and **Database connected**.
+Open <http://localhost:5173> and log in with your admin account. The Dashboard should show **Server and database connected**.
 
 Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 
@@ -132,6 +132,13 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/services/feeService.js` | Creates fee records, records and cancels payments |
 | `server/services/feeJob.js` | Creates new fees at startup and every night at 00:05 |
 | `server/controllers/feeController.js` | Lists fees, shows totals, checks payment input |
+| `server/services/figuresService.js` | Adds up the money and groups the students, for the Fees page, dashboard and reports |
+| `server/services/dashboardService.js` | Collects everything the dashboard shows |
+| `server/services/reportService.js` | The seven reports: filters, totals, columns and rows |
+| `server/services/csvService.js` | Turns a report into a CSV file that is safe to open in Excel |
+| `server/services/listFilters.js` | Filters shared by the list pages and the reports |
+| `server/controllers/dashboardController.js` | Sends the dashboard figures |
+| `server/controllers/reportController.js` | Sends one page of a report, all rows, or a CSV file |
 | `server/config/reminders.js` | Reminder days and hours |
 | `server/config/whatsapp.js` | WhatsApp settings, their check at startup, and the message text |
 | `server/models/Notification.js` | One record per reminder, and the rules against duplicates |
@@ -145,7 +152,8 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `server/services/inputHelpers.js` | Input checks shared by the controllers |
 | `server/scripts/setFeeStart.js` | The `npm run set-fee-start` command |
 | `server/scripts/terminal.js` | Asks questions in the terminal, for both scripts |
-| `server/tests/` | Automated tests for the dates, fees and reminders |
+| `server/scripts/seedTestData.js` | The `npm run seed-test-data` command |
+| `server/tests/` | Automated tests for the dates, fees, reminders and reports |
 | `client/vite.config.js` | Vite settings, including the proxy to the server |
 | `client/src/main.jsx` | Starts React |
 | `client/src/api.js` | Helper for all server calls; notices when the session has ended |
@@ -168,13 +176,22 @@ Press `Ctrl+C` to stop. After changing `.env`, stop and start the app again.
 | `client/src/components/PaymentForm.jsx` | Pop-up form for recording a payment |
 | `client/src/components/CancelPaymentForm.jsx` | Pop-up form for cancelling a payment |
 | `client/src/components/Count.jsx` | Small box with a number and a label |
+| `client/src/pages/Dashboard.jsx` | Figures, chart, short lists and quick actions |
+| `client/src/components/BarChart.jsx` | The bar chart on the dashboard |
+| `client/src/components/SystemStatus.jsx` | Small line with the server and database status |
+| `client/src/reports.js` | Title and filters of each report |
+| `client/src/pages/Reports.jsx` | The list of reports |
+| `client/src/pages/Report.jsx` | One report: totals, table, Print and Download CSV |
+| `client/src/components/ReportFilters.jsx` | The filters above a report |
+| `client/src/components/ReportTable.jsx` | The table of a report, also used on the dashboard |
+| `client/src/components/StudentPicker.jsx` | Finds one student for the payment history |
 | `client/src/pages/Login.jsx` | The login form |
 | `client/src/pages/` | One file per page |
 
 How the health check travels:
 
 ```
-Dashboard.jsx -> /api/health -> Vite proxy -> app.js -> healthRoutes.js -> healthController.js
+SystemStatus.jsx -> /api/health -> Vite proxy -> app.js -> healthRoutes.js -> healthController.js
 ```
 
 ## How login works
@@ -259,13 +276,40 @@ Reminders use Meta's official WhatsApp Business Cloud API. They are sent on the 
 
 To stop at any time, set `WHATSAPP_MODE=test` and restart. Meta may charge for template messages; check their current prices first.
 
+## Dashboard and reports
+
+They only read data. Every figure comes from `figuresService.js`, so it is the same on the Fees page, the dashboard, a report, the paper and the CSV file.
+
+- **Student groups.** Each Active student is in one group: *Overdue* (at least one overdue fee), otherwise *Pending* (an unpaid or part-paid fee due today or in the next 7 days), otherwise *Paid*. A student without fee records also counts as Paid; the dashboard says so if there are any.
+- **Collected** uses the date of the payment. **Billed** uses the due date of the fee. They differ when somebody pays early or late.
+- **Cancelled payments** are never counted. Reports show them in their own column.
+- **Total overdue** includes Inactive students, and shows their part separately.
+- **"Pending" on the Fees page** covers every coming due date. The dashboard covers only the next 7 days.
+- **Print and Download CSV** contain all matching records, not only the page you see.
+- **In the CSV file** the totals are below the rows. Mobile numbers are written as `98765 43210`, because Excel would damage a number with +91. Text that Excel could run as a formula or change (`=...`, `007`, `1-2`) gets an apostrophe (`'`) in front.
+
+### Trying the app with 1,000 made-up students
+
+This uses a separate database called `study_hall_seed_test`. The command refuses to run on any other one. In PowerShell:
+
+```powershell
+$env:DB_NAME = "study_hall_seed_test"
+npm run seed-test-data
+npm run create-admin
+npm run dev
+```
+
+The terminal must say `MongoDB connected (database: study_hall_seed_test)`. Running the seed command again starts with fresh data, but keeps the admin.
+
+To go back to your real data, stop the app and run `Remove-Item Env:DB_NAME`, or close the terminal.
+
 ## Automated tests
 
 ```powershell
 npm test
 ```
 
-The fee and reminder tests need `MONGODB_URI` in `server/.env`; without it they are skipped. They use a separate database called `study_hall_test`, so your real data is not touched. The reminder tests use a fake WhatsApp, so they never send a message.
+The fee, reminder and report tests need `MONGODB_URI` in `server/.env`; without it they are skipped. They use a separate database called `study_hall_test`, so your real data is not touched. The reminder tests use a fake WhatsApp, so they never send a message.
 
 ## API
 
@@ -280,7 +324,7 @@ The fee and reminder tests need `MONGODB_URI` in `server/.env`; without it they 
 | `POST /api/cabins` | Creates a cabin from `cabinNumber`, `type`, and optionally `floor` and `isActive` |
 | `PUT /api/cabins/:id` | Updates a cabin (same fields) |
 | `DELETE /api/cabins/:id` | Deletes a cabin |
-| `GET /api/students` | `students`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Active&type=AC&page=1&limit=10` |
+| `GET /api/students` | `students`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Active&type=AC&group=Overdue&page=1&limit=10` |
 | `GET /api/students/:id` | One student |
 | `POST /api/students` | Creates a student from `name`, `studentNumber`, `mobileNumber`, `joiningDate` (`YYYY-MM-DD`), `cabinId`, and optionally `status`, `whatsappConsent` and `feesTrackedFrom` |
 | `PUT /api/students/:id` | Updates a student (same fields). `status: "Inactive"` frees the cabin |
@@ -290,6 +334,9 @@ The fee and reminder tests need `MONGODB_URI` in `server/.env`; without it they 
 | `GET /api/fees/summary` | `totalPending`, `totalOverdue` and `collectedThisMonth` |
 | `POST /api/fees/:id/payments` | Records a payment from `amount`, `date`, `method`, `requestId`, and optionally `note` |
 | `POST /api/fees/:id/payments/:paymentId/cancel` | Cancels a payment, with a `reason` |
+| `GET /api/dashboard` | All figures and short lists of the dashboard |
+| `GET /api/reports/:name` | `total`, `totals`, `columns`, `rows`, `page` and `totalPages`. Names: `students`, `collection`, `pending`, `overdue`, `cabins`, `payments`, `notifications`. Example: `/api/reports/collection?month=2026-01&method=Cash&page=1&limit=25`. `?all=true` gives all rows |
+| `GET /api/reports/:name/csv` | The same report as a CSV file |
 | `GET /api/notifications` | `notifications`, `total`, `page` and `totalPages`. Optional: `?search=ravi&status=Failed&from=2026-01-01&to=2026-01-31&studentId=...` |
 | `GET /api/reminders/preview` | `mode`, `toSend` and `skipped` for today |
 | `POST /api/reminders/run` | Runs today's reminders, without duplicates |

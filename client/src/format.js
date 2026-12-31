@@ -40,3 +40,13 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
 export function formatDateTime(moment) {
   return dateTime.format(new Date(moment));
 }
+
+// "2026-01" -> "Jan 2026"
+export function formatMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    year: 'numeric',
+  }).format(Date.UTC(year, number - 1, 1));
+}

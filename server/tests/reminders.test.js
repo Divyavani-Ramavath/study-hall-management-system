@@ -4,10 +4,9 @@
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 
-// Set before dotenv runs, because dotenv does not replace existing values.
+// Set before testDatabase.js reads server/.env, because existing values are not replaced.
 // So the real settings in server/.env are never used here.
 Object.assign(process.env, {
   WHATSAPP_MODE: 'live',
@@ -20,8 +19,8 @@ Object.assign(process.env, {
   WHATSAPP_TEMPLATE_LANGUAGE: 'en',
   WHATSAPP_ALLOWED_NUMBERS: '',
 });
-dotenv.config({ quiet: true });
 
+const { options, TEST_DATABASE, uri } = await import('./testDatabase.js');
 const { default: app } = await import('../app.js');
 const { default: Cabin } = await import('../models/Cabin.js');
 const { default: FeeDue } = await import('../models/FeeDue.js');
@@ -32,9 +31,6 @@ const { getReminderDay, getReminderPlan, runReminders, sendManualReminder } = aw
 );
 const { isReminderTime } = await import('../services/reminderJob.js');
 
-const TEST_DATABASE = 'study_hall_test';
-const uri = process.env.MONGODB_URI;
-const options = { skip: uri ? false : 'MONGODB_URI is missing in server/.env' };
 const NO_WAITING = [0, 0, 0]; // retry at once, so the tests are fast
 const DUE = '2026-02-10';
 

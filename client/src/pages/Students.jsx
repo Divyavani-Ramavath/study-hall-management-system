@@ -1,20 +1,34 @@
 // Student management: search, filters, list with pages, add, edit and delete.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import StudentForm from '../components/StudentForm.jsx';
 import { formatDate, formatRupees, TYPE_LABELS } from '../format.js';
 
+// The dashboard links here with filters in the address, such as /students?group=Overdue.
+// A new key makes React start again with the new filters when the address changes.
 export default function Students() {
+  const { search } = useLocation();
+  return <StudentList key={search} address={new URLSearchParams(search)} />;
+}
+
+function StudentList({ address }) {
+  const navigate = useNavigate();
   const [data, setData] = useState(null); // { students, total, page, totalPages } from the server
-  const [filters, setFilters] = useState({ search: '', status: '', type: '', page: 1 });
+  const [filters, setFilters] = useState({
+    search: '',
+    status: address.get('status') ?? '',
+    type: address.get('type') ?? '',
+    group: address.get('group') ?? '',
+    page: 1,
+  });
   const [refreshCount, setRefreshCount] = useState(0); // +1 means "load the list again"
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(''); // loading the list failed
   const [deleteError, setDeleteError] = useState('');
   const [deletingId, setDeletingId] = useState(null);
   // null = form closed, { student: null } = add, { student } = edit
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(address.has('add') ? { student: null } : null);
 
   // Loads the list when the page opens, a filter changes, or refresh() is called.
   // It works the same way as in Cabins.jsx.
@@ -57,8 +71,14 @@ export default function Students() {
     setFilters((current) => ({ ...current, page }));
   }
 
-  function handleSaved() {
+  function closeForm() {
     setForm(null);
+    // Remove "?add=1", so that the form does not open again when the page is refreshed
+    if (address.has('add')) navigate('/students', { replace: true });
+  }
+
+  function handleSaved() {
+    closeForm();
     refresh();
   }
 
@@ -80,7 +100,7 @@ export default function Students() {
     }
   }
 
-  const isFiltered = filters.search.trim() || filters.status || filters.type;
+  const isFiltered = filters.search.trim() || filters.status || filters.type || filters.group;
 
   return (
     <>
@@ -108,6 +128,12 @@ export default function Students() {
           <option value="">All cabin types</option>
           <option value="AC">AC</option>
           <option value="NON_AC">Non-AC</option>
+        </select>
+        <select name="group" value={filters.group} onChange={changeFilter} aria-label="Fees">
+          <option value="">All fees</option>
+          <option value="Overdue">Fees overdue</option>
+          <option value="Pending">Fees pending (next 7 days)</option>
+          <option value="Paid">Fees paid</option>
         </select>
       </div>
 
@@ -226,7 +252,7 @@ export default function Students() {
       )}
 
       {form && (
-        <StudentForm student={form.student} onSaved={handleSaved} onClose={() => setForm(null)} />
+        <StudentForm student={form.student} onSaved={handleSaved} onClose={closeForm} />
       )}
     </>
   );
